@@ -94,7 +94,7 @@ export async function boot(giveUp: () => void) {
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), rabbitPos = new THREE.Vector3(-14, 24, 520), lookK = { yaw: 0 };
   /** Which camera is really in use right now. */
   const inCabin = () => mode === 'drive' && cam === 'cabin';
-  const setCam = (c: Cam, now = false) => { audio.tick(); if (now || calm) { cam = c; nextCam = null; camCut(); } else { dip = dip > 0 ? Math.max(dip, 1 - dip) : 1; nextCam = c; } };
+  const setCam = (c: Cam, now = false) => { if (now || calm) { cam = c; nextCam = null; camCut(); } else { dip = dip > 0 ? Math.max(dip, 1 - dip) : 1; nextCam = c; } };
   const camCut = () => { pull = cabin.enabled && cam === 'chase' && !calm ? 0 : 1; model.inside(inCabin()); cabin.enabled = cabin.mask.visible = inCabin(); chase = 1; look.yaw = look.pitch = 0; document.documentElement.dataset.cam = cam; $('view-btn').textContent = CAMS[cam]; $('view-btn').setAttribute('aria-label', `Camera: ${CAMS[cam]}. Press for the next one`); snap = true; };
   let snap = false;
   const boardOf = (id: string) => boards.find((b) => b.id === id)!;
@@ -113,15 +113,15 @@ export async function boot(giveUp: () => void) {
   let noteTimer = 0;
   const note = (t: string, ms = 4200) => { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(noteTimer); noteTimer = window.setTimeout(() => n.classList.remove('on'), ms); };
   /** Someone on the air: a line of radio, or a voice from a place you are passing. */
-  const speak = (l: Line) => { const s = 2.6 + l.text.length * 0.062; note('', s * 1000); const n = $('note'), b = document.createElement('b'); b.textContent = l.from; n.replaceChildren(b, l.text); onAir = s; audio.say(Math.min(s - 0.8, 6)); };
+  const speak = (l: Line) => { const s = 2.6 + l.text.length * 0.062; note('', s * 1000); const n = $('note'), b = document.createElement('b'); b.textContent = l.from; n.replaceChildren(b, l.text); onAir = s; };
   let onAir = 9, quiet = 0, zone: DistrictId | null = null, boosting = false; const heard = new Set<string>(), turnOf: Partial<Record<DistrictId, number>> = {};
   function listen(dt: number, boost: boolean) {
-    const z = districtAt(car.pos.x, car.pos.z); if (z !== zone) { zone = z; audio.zone(z); quiet = Math.max(quiet, 38); }
+    const z = districtAt(car.pos.x, car.pos.z); if (z !== zone) { zone = z; quiet = Math.max(quiet, 38); }
     if (boost && !boosting) audio.whoosh(); boosting = boost;
     onAir = Math.max(0, onAir - dt); if (onAir > 0 || panel) return;
     quiet += dt;
     for (const [id, s] of Object.entries(SPOTS)) if (!heard.has(id) && dist(car.pos, s) < s.r) {
-      heard.add(id); quiet = 0; if (id === 'booth') audio.bell(); if (id === 'station') audio.train(); speak(PLACE_LINES[id]); return;
+      heard.add(id); quiet = 0; speak(PLACE_LINES[id]); return;
     }
     if (quiet > 52) { quiet = 0; const i = turnOf[z] ?? 0; turnOf[z] = i + 1; speak(RADIO[z][i % RADIO[z].length]); }
   }
@@ -149,19 +149,19 @@ export async function boot(giveUp: () => void) {
     (document.activeElement as HTMLElement | null)?.blur();
   }
   function open(id: string) {
-    audio.panel(true); panel = id; returnTo = document.activeElement as HTMLElement; input.clear(); input.enabled = false;
+    panel = id; returnTo = document.activeElement as HTMLElement; input.clear(); input.enabled = false;
     const p = $('panel'); p.innerHTML = panelHtml(id); p.hidden = false; p.scrollTop = 0; $('hud').inert = true;
     $('panel-title').focus({ preventScroll: true });
     read(id);
   }
   function close() {
     if (!panel) return;
-    audio.panel(false); panel = null; $('panel').hidden = true; $('hud').inert = false; input.enabled = true; returnTo?.focus?.({ preventScroll: true });
+    panel = null; $('panel').hidden = true; $('hud').inert = false; input.enabled = true; returnTo?.focus?.({ preventScroll: true });
     finish();
   }
   function read(id: string) {
     if (seen.has(id)) return;
-    seen.add(id); store.set(JSON.stringify([...seen])); marks(); audio.chime();
+    seen.add(id); store.set(JSON.stringify([...seen])); marks();
     const left = ids.length - seen.size;
     note(left ? `${stops.find((s) => s.id === id)!.name} read. ${left} to go.` : 'That was the last one.');
   }
@@ -262,7 +262,7 @@ export async function boot(giveUp: () => void) {
     let hit = false;
     for (let i = 0; i < n; i++) { hit = !!stepCar(car, k, city, dt / n).hit || hit; if (bumpBoards(boards, car.pos, dt / n)) { car.speed *= Math.exp(-4 * dt); hit = true; } }
     if (stepRoad(road, car, dt)) { car.speed *= Math.exp(-3 * dt); hit = true; }
-    if (hit && Math.abs(car.speed) > 14 && shake < 0.05) { shake = jolt = 1; hull = Math.max(0.35, hull - 0.02 - Math.abs(car.speed) * 0.0016); audio.thud(); }
+    if (hit && Math.abs(car.speed) > 14 && shake < 0.05) { shake = jolt = 1; hull = Math.max(0.35, hull - 0.02 - Math.abs(car.speed) * 0.0016); }
     if (!$('keys').hidden && Math.abs(car.speed) > 20 && (drove += dt) > 5) setHelp(false);
     return k;
   }
@@ -379,7 +379,7 @@ export async function boot(giveUp: () => void) {
     if (mode === 'title') intro = Math.min(1, intro + dt / 7);
     if (mode === 'title') { const n = intro > 0.04 && intro < 0.26 ? 1 : intro > 0.31 && intro < 0.58 ? 2 : 0; if (n !== verse) { verse = n; $('opening').dataset.line = String(n); } }
     if (intro > 0.62 && $('title').hidden) { $('title').hidden = false; }
-    if (!calm && time > flashAt) { flash = 1; audio.thunder(0.9 + Math.random() * 2, 0.5 + Math.random() * 0.5); flashAt = time + 16 + Math.random() * 24; }
+    if (!calm && time > flashAt) { flash = 1; flashAt = time + 16 + Math.random() * 24; }
     flash = Math.max(0, flash - dt * 1.9); shared.uFlash.value = flash > 0.7 || (flash > 0.35 && flash < 0.5) ? flash * 0.5 : flash * 0.14;
     shake = damp(shake, 0, 5, dt);
 
@@ -413,7 +413,7 @@ export async function boot(giveUp: () => void) {
     const film = post.film;
     film.uTime.value = time; film.uFade.value = fade * clamp(Math.abs(dip - 0.5) * (nextCam === 'cabin' ? 5.5 : 4), 0, 1); film.uShake.value = calm ? 0 : shake;
     film.uSpeed.value = calm ? 0 : damp(film.uSpeed.value, clamp((Math.abs(car.speed) - 38) / 60, 0, 1), 4, dt);
-    audio.drive({ speed: car.speed, throttle: k.throttle, boost: k.boost, ground: grounded(car), slide: clamp(Math.abs(car.yawRate * car.speed) / 60, 0, 1), rain: wet, inside: inCabin() }); hull = Math.min(1, hull + dt * 0.02);
+    audio.drive({ speed: car.speed, throttle: k.throttle, boost: k.boost, inside: inCabin() }); hull = Math.min(1, hull + dt * 0.02);
     if (shots % 4 === 1 && mode === 'drive') {
       const goal = auto?.id ?? nextUnread(), g = goal ? { name: stops.find((s) => s.id === goal)!.name, pos: boardOf(goal).pos } : null;
       if (shots % 32 === 1) way = goal ? nextWaypoint(city, boards, car.pos, viewSpot(boardOf(goal), camera.aspect)) : null;

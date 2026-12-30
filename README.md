@@ -45,7 +45,7 @@ Every fact on the site is in `src/data/profile.ts`. Edit it there and the billbo
 - `src/core` holds the city layout, districts, traffic, flight, autopilot and progress. It has no graphics code, gives the same result every time, and is what the tests cover.
 - `src/world` draws it with Three.js. Nearly everything is generated in code: buildings, signs, car, rain and hologram. The only picture files are the photo and the project screenshots.
 - The black hole traces light around a non-rotating (Schwarzschild) black hole once at load, then animates the gas disc on top of those paths.
-- `src/audio` synthesises the music, rain and engine in the browser. There are no sound files.
+- `src/audio` plays one song on repeat, "Resonance" by HOME, from `public/audio/resonance.mp3`. It downloads only once you start driving, and it belongs to its artist. The engine is the only other sound and is made in the browser.
 - The dashboard is drawn over the finished street picture. A depth mask stops the city being drawn behind it, and the raindrops on the glass bend the real street.
 - The radio lines are in `src/data/radio.ts`; the places you hear them are in `src/core/places.ts`.
 - Resolution follows the frame rate, so slower machines get a softer picture instead of a slower one.

@@ -19,7 +19,7 @@ function body(id: string): string {
   if (id === 'about') return `<p class="lead">${esc(profile.motto)}</p><img src="./${profile.photo}" alt="${esc(profile.photoAlt)}" width="1000" height="1000" loading="lazy"><div class="body">${profile.about.map((a) => `<p>${esc(a)}</p>`).join('')}<p>${esc(profile.school)}. ${esc(profile.place)}.</p></div>`;
   if (id === 'skills') return `<dl>${profile.skills.map((g) => `<div><dt>${esc(g.group)}</dt><dd>${g.items.map(esc).join(', ')}</dd></div>`).join('')}<div><dt>Learning now</dt><dd>${esc(profile.learning)}</dd></div></dl>`;
   if (id === 'wins') return `<dl>${profile.awards.map((a) => `<div><dt>${esc(a.place)}</dt><dd>${esc(a.event)}<br>${esc(a.detail)}</dd></div>`).join('')}</dl>`;
-  return `<p class="lead">${esc(profile.availability)}.</p><p class="links big">${profile.links.map(link).join('')}</p>`;
+  return `<p class="lead">${esc(profile.availability)}.</p><p class="links big">${profile.links.map(link).join('')}</p><p class="credit">Music: <a href="${profile.music.url}" target="_blank" rel="noopener">${esc(profile.music.title)} by ${esc(profile.music.artist)}</a>.</p>`;
 }
 
 const vars = (id: string) => { const s = stops.find((q) => q.id === id)!; return `--c:${s.color};--i:${s.ink}`; };

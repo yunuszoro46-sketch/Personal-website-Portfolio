@@ -52,6 +52,7 @@ export const profile = {
     { label: 'LinkedIn', url: 'https://www.linkedin.com/in/yunus-been-hashem-7632b3444/' },
     { label: 'GitHub', url: 'https://github.com/yunuszoro46-sketch' },
   ] as Link[],
+  music: { title: 'Resonance', artist: 'HOME', url: 'https://midwestcollective.bandcamp.com/track/resonance' },
 };
 
 const gh = 'https://github.com/yunuszoro46-sketch/';

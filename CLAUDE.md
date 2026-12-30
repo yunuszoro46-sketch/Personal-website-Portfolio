@@ -36,5 +36,6 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - No Bangla script anywhere, screenshots included (Yunus asked). The language button was painted out of `rokkha.webp`; do it again if that picture is replaced.
 - Codeforces was taken off the site and the GitHub profile (Yunus asked). Do not add it back.
 - Live at https://yunuszoro46-sketch.github.io/Personal-website-Portfolio/ : pushing to `main` deploys it. `public/cover.jpg` is the link preview.
+- The song and the car's engine are the only sounds: Yunus asked for everything else (generated music, rain, city, voices) to go. `*.mp3` is ignored by git, so a replacement song needs `git add -f`. The file is a slowed + reverb edit; the original track would be safer.
 - Email is left off the site on purpose until Yunus asks for it.
 - An independent `reviewer` pass found seven input and state bugs the browser script missed (focus, held keys, end card, tour replay). Do one after any change to input or tour state.

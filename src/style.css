@@ -101,6 +101,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px !important; }
 .links a { display: inline-flex; align-items: center; min-height: 48px; padding: 6px 18px 4px; font: 400 1.45rem/1 var(--display); text-transform: uppercase; letter-spacing: .02em; text-decoration: none; background: var(--ink); color: var(--paper); }
 .links a:hover { background: var(--paper); color: var(--ink); }
+.credit { margin-top: 20px; }
+.credit a { color: inherit; display: inline-block; padding-block: 10px; }
 .links.big a { font-size: 2.2rem; min-height: 64px; padding-inline: 24px; }
 .sheet dl { margin-top: 24px; max-width: 62ch; }
 .sheet dl div { padding: 12px 0; border-top: 3px solid var(--i); }
