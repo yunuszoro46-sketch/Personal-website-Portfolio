@@ -98,8 +98,8 @@ export function makeStreet(city: City, light: boolean) {
   // Street lamps
   const lamps: { x: number; z: number; yaw: number; c: THREE.Color }[] = [];
   const lampAt = (x: number, z: number, yaw: number) => {
-    const zone = districtAt(x, z), c = zone === 'underground' ? [0.25, 0.8, 0.4] : zone === 'skyline' ? [0.5, 0.8, 1] : zone === 'machine' ? [1, 0.36, 0.08] : [1, 0.55, 0.22];
-    if (r() < (zone === 'underground' ? 0.6 : 0.12)) return;
+    const zone = districtAt(x, z), c = zone === 'underground' ? (r() < 0.5 ? [0.12, 0.72, 0.85] : [0.25, 0.8, 0.4]) : zone === 'skyline' ? [0.5, 0.8, 1] : zone === 'machine' ? [1, 0.36, 0.08] : [1, 0.55, 0.22];
+    if (r() < (zone === 'underground' ? 0.3 : 0.12)) return;
     lamps.push({ x, z, yaw, c: new THREE.Color().setRGB(c[0], c[1], c[2]) });
   };
   for (let z = 712; z > -440; z -= 32) for (const s of [-1, 1]) lampAt(s * 54.4, z, s > 0 ? Math.PI : 0);
@@ -116,8 +116,8 @@ export function makeStreet(city: City, light: boolean) {
   // The cone of rain under each lamp, and the pool it leaves on the road
   const cone = new THREE.CylinderGeometry(0.4, 4.6, 8.2, 20, 1, true); cone.translate(2.1, 4.1, 0);
   const cones = crowd(cone, glow({ side: THREE.DoubleSide,
-    vertexShader: 'varying float vY; varying vec3 vN2, vV, vC, vW; void main(){ vY = position.y / 8.2; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vW = w.xyz; vV = normalize(cameraPosition - w.xyz); vN2 = normalize(mat3(instanceMatrix) * normal); vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uTime; varying float vY; varying vec3 vN2, vV, vC, vW; ${NOISE} void main(){ float e = pow(abs(dot(vN2, vV)), 2.2); float m = .55 + .7 * vnoise(vec2(vW.x + vW.z, vW.y - uTime * 6.) * vec2(2.4, .3)); float L = length(vW - cameraPosition); gl_FragColor = vec4(vC * e * m * pow(vY, 1.6) * .17 * exp(-L * .006) * smoothstep(2., 9., L), 1.); }`,
+    vertexShader: 'centroid varying float vY; centroid varying vec3 vV, vW; varying vec3 vN2, vC; void main(){ vY = position.y / 8.2; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vW = w.xyz; vV = normalize(cameraPosition - w.xyz); vN2 = normalize(mat3(instanceMatrix) * normal); vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uTime; centroid varying float vY; centroid varying vec3 vV, vW; varying vec3 vN2, vC; ${NOISE} void main(){ float e = pow(abs(dot(vN2, vV)), 2.2); float m = .55 + .7 * vnoise(vec2(vW.x + vW.z, vW.y - uTime * 6.) * vec2(2.4, .3)); float L = length(vW - cameraPosition); vec3 c = vC * e * m * pow(max(vY, 0.), 1.6) * .17 * exp(-L * .006) * smoothstep(2., 9., L); gl_FragColor = vec4(c.r + c.g + c.b < 9. ? c : vec3(0.), 1.); }`,
   }), lamps.map((l) => place(l.x, 0, l.z, l.yaw)), (i) => lamps[i].c);
   cones.layers.set(NO_REFLECT); group.add(cones);
   const disc = new THREE.PlaneGeometry(26, 26); disc.rotateX(-Math.PI / 2); disc.translate(2.1, 0.06, 0);
@@ -128,7 +128,7 @@ export function makeStreet(city: City, light: boolean) {
   pools.layers.set(NO_REFLECT); group.add(pools);
 
   // People: coats, hats, umbrellas. They walk the pavement and never look up.
-  const n = light ? 170 : 460, dir = new Float32Array(n * 4), at: THREE.Matrix4[] = [];
+  const n = light ? 60 : 160, dir = new Float32Array(n * 4), at: THREE.Matrix4[] = [];
   for (let i = 0; i < n; i++) {
     let x: number, z: number, axis = 1;
     if (i < n * 0.62) { x = (r() < 0.5 ? -1 : 1) * (55.4 + r() * 1.4 + (r() < 0.5 ? 5.4 : 0)); z = 690 - r() * 1120; }

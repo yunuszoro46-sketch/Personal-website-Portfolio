@@ -1,24 +1,58 @@
+import { Ear, MELT, melt, type Scene } from '../core/score';
+import type { Track } from '../data/profile';
+
 export interface Ride { speed: number /* m/s, boost max ~100 */; throttle: number /* -1..1 */; boost: boolean; inside: boolean /* cabin view */ }
 
 const unit = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
-interface Engine { master: GainNode; out: BiquadFilterNode; level: GainNode; noise: AudioBuffer; low: OscillatorNode; mid: OscillatorNode; high: OscillatorNode; high2: OscillatorNode; body: BiquadFilterNode; hum: GainNode; whine: GainNode }
+interface Engine { guard: DynamicsCompressorNode; master: GainNode; out: BiquadFilterNode; level: GainNode; noise: AudioBuffer; low: OscillatorNode; mid: OscillatorNode; high: OscillatorNode; high2: OscillatorNode; body: BiquadFilterNode; hum: GainNode; whine: GainNode }
 
-/** All the sound there is: one song on repeat, and the car's engine made in the browser. Either one works without the other. */
+/** One of the two players: the music melts from one to the other. */
+interface Deck { el: HTMLAudioElement; gain: GainNode | null; track: Track | null; at: number }
+/** A blink of silence. Safari only lets an element play later if it already played inside a click. */
+const HUSH = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+
+/** All the sound there is: a song for each place, and the car's engine made in the browser. Either one works without the other. */
 export class Audio {
   on = true; volume = 0.8;
-  private song: HTMLAudioElement | null = null;
+  private decks: Deck[] = []; private live = 0;
+  private ear = new Ear(); private fade = 1; private waiting = 0;
+  private spot = new Map<string, number>(); private broken = new Set<string>();
   private ctx: AudioContext | null = null;
   private n!: Engine;
   private hidden = false; private driven = 0;
   private sent = new Map<AudioParam, number>();
 
-  /** Must be called from a click or key press, or the browser will not play it. The song downloads only now. */
+  /** `songs` holds the music of every place; a place without a song keeps the one before it. */
+  constructor(private songs: Track[]) {}
+
+  /** Must be called from a click or key press, or the browser will not play it. The first song downloads only now. */
   start() {
-    if (!this.song) { this.song = document.createElement('audio'); this.song.loop = true; this.song.src = './audio/resonance.mp3'; }
     if (!this.ctx) try { this.ctx = new AudioContext(); this.n = this.build(this.ctx); } catch { void this.ctx?.close().catch(() => {}); this.ctx = null; }
+    if (!this.decks.length) {
+      const first = this.songs[0]; this.decks = [this.deck(), this.deck()];
+      this.load(this.decks[0], first); this.decks[0].at = 1;
+      const b = this.decks[1].el; b.src = HUSH; void b.play().catch(() => {});
+    }
     this.apply();
   }
+  /** Call every frame with the place the car is in. */
+  hear(scene: Scene, dt: number) {
+    const now = this.ear.update(scene, dt), [a, b] = [this.decks[this.live], this.decks[1 - this.live]];
+    if (!a || !this.on || this.hidden) return;
+    if (this.fade < 1) {
+      this.fade = Math.min(1, this.fade + dt / MELT); [a.at, b.at] = melt(this.fade); this.level();
+      if (this.fade >= 1) { this.keep(b); b.el.pause(); }
+      return;
+    }
+    const want = this.songs.find((t) => t.scenes.includes(now)); if (!want || want === a.track || this.broken.has(want.file)) { this.waiting = 0; if (!b.el.paused) b.el.pause(); return; }
+    if (b.track !== want || b.el.paused) { this.load(b, want); b.at = 0; this.level(); this.waiting = 0; void b.el.play().catch(() => {}); return; }
+    // The old song plays on until the new one really sounds. A song that never comes is left out for this visit.
+    if (b.el.readyState >= 3 && !b.el.seeking) { this.live = 1 - this.live; this.fade = 0; this.waiting = 0; }
+    else if ((this.waiting += dt) > 25 || b.el.error) { this.broken.add(want.file); b.el.pause(); b.track = null; this.waiting = 0; }
+  }
+  /** What is playing, for the station line and for checks. */
+  get playing() { return this.decks[this.live]?.track ?? null; }
   set(on: boolean) { this.on = on; this.apply(); }
   setVolume(v: number) { if (Number.isFinite(v)) this.volume = unit(v); this.apply(); }
   /** Pause while the tab is hidden or the plain page is open. */
@@ -64,9 +98,30 @@ export class Audio {
 
   // --- plumbing
   private apply() {
-    const s = this.song, c = this.ctx;
-    if (s) { s.volume = this.volume; if (!this.on || this.hidden) s.pause(); else if (s.paused) void s.play().catch(() => {}); }
+    const c = this.ctx, a = this.decks[this.live], b = this.decks[1 - this.live];
+    this.level();
+    if (a && (!this.on || this.hidden)) { a.el.pause(); if (b.track) b.el.pause(); }
+    else if (a) { if (a.el.paused) void a.el.play().catch(() => {}); if (this.fade < 1 && b.el.paused) void b.el.play().catch(() => {}); }
     if (c) { this.n.master.gain.setTargetAtTime(this.on ? this.volume : 0, c.currentTime, 0.12); void (this.hidden ? c.suspend() : c.resume()).catch(() => {}); }
+  }
+  private deck(): Deck {
+    const el = document.createElement('audio'); el.loop = true; el.preload = 'auto'; let gain: GainNode | null = null;
+    // Through the sound graph where there is one: phones ignore an element's own volume, and quiet songs need lifting
+    if (this.ctx) try { gain = this.gain(0); this.ctx.createMediaElementSource(el).connect(gain).connect(this.n.guard); } catch { gain = null; }
+    return { el, gain, track: null, at: 0 };
+  }
+  private load(d: Deck, t: Track) {
+    if (d.track === t) return;
+    this.keep(d); d.track = t; d.el.src = t.file;
+    const from = this.spot.get(t.file); if (from) d.el.addEventListener('loadedmetadata', () => { if (d.track === t) d.el.currentTime = from; }, { once: true });
+  }
+  /** Coming back to a place picks its song up where it was left. */
+  private keep(d: Deck) { if (d.track) this.spot.set(d.track.file, d.el.currentTime); }
+  private level() {
+    for (const d of this.decks) {
+      const v = d.at * (d.track?.gain ?? 0) * this.volume;
+      if (d.gain) this.to(d.gain.gain, v, 0.05); else d.el.volume = unit(v);
+    }
   }
   /** The context, but only when a new sound could actually be heard. */
   private audible() { return this.ctx && this.on && this.volume > 0 && !this.hidden ? this.ctx : null; }
@@ -97,11 +152,12 @@ export class Audio {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const master = this.gain(0), out = this.filter('lowpass', 16000), level = this.gain(1);
     out.connect(level).connect(master).connect(c.destination);
+    const guard = c.createDynamicsCompressor(); guard.threshold.value = -4; guard.knee.value = 3; guard.ratio.value = 16; guard.attack.value = 0.004; guard.connect(c.destination);
     const low = this.osc('sawtooth', 44), mid = this.osc('triangle', 66.5), body = this.filter('lowpass', 170, 3), hum = this.gain(0);
     low.connect(body); mid.connect(body); body.connect(hum).connect(out);
     const high = this.osc('sine', 310), high2 = this.osc('sine', 467), whine = this.gain(0), soft = this.gain(0.4);
     high.connect(whine); high2.connect(soft).connect(whine); whine.connect(out);
     for (const o of [low, mid, high, high2]) o.start();
-    return { master, out, level, noise, low, mid, high, high2, body, hum, whine };
+    return { guard, master, out, level, noise, low, mid, high, high2, body, hum, whine };
   }
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BOARD_H, BOARD_W, type Board } from '../core/tour';
 import { rng } from '../core/math';
 import { HAZE, NOISE, glow } from './atmosphere';
+import { makeAward } from './award';
 
 /**
  * Every project is told by the machine that carries it. `FACES` is how the picture behaves
@@ -99,16 +100,6 @@ const CROWNS: Record<string, { w: number; h: number; code: string }> = {
     float n = floor((p.x + 23.) / 9.2), x = fract((p.x + 23.) / 9.2) * 9.2 - 4.6, row = floor(p.y / .8);
     float h = 4. + 12. * mix(vnoise(vec2(uTime * 1.6 + n * 11., n * 3.)), .96, uNear); vec3 k = n < .5 ? vec3(.8,.15,.07) : n < 1.5 ? vec3(1.,.45,.08) : n < 2.5 ? vec3(.06,.5,.52) : n < 3.5 ? vec3(.15,.33,.62) : vec3(.72,.56,.36);
     vec2 f = vec2(abs(fract(x / 1.5) - .5), abs(fract(p.y / .8) - .5)); c = k * step(abs(x), 3.7) * step(max(f.x, f.y), .38) * (row * .8 < h ? .75 + .8 * step(h - .8, row * .8) : .05);` },
-  wins: { w: 46, h: 20, code: `
-    // Two cups in neon tube
-    for(int i = 0; i < 2; i++){
-      vec2 q = vec2(abs(p.x - (i == 0 ? -10. : 10.)), p.y); float d = 1e3;
-      d = min(d, abs(length((q - vec2(0., 15.)) * vec2(1., .62)) - 5.) + step(15., q.y) * 9.); d = min(d, max(abs(q.y - 15.), q.x - 5.));
-      d = min(d, abs(length(q - vec2(5., 12.6)) - 2.2) + step(q.x, 4.9 - (15. - q.y) * .10) * 9.);
-      d = min(d, max(abs(q.x - .7), abs(q.y - 4.6) - 2.4)); d = min(d, max(abs(q.y - 2.1), q.x - 3.4)); d = min(d, max(abs(q.y - .7), q.x - 4.4));
-      float buzz = i == 0 ? 1. : .72 + .28 * step(.12, hash1(floor(uTime * 11.))); c += (vec3(1.,.42,.10) * (smoothstep(.34, .10, d) * 1.5 + .30 * exp(-d * .9)) + vec3(.8,.6,.4) * smoothstep(.12, 0., d)) * buzz;
-    }
-    float s = hash2(floor(p * 1.2) + floor(uTime * 5.)); c += vec3(1.,.6,.3) * step(.992, s) * smoothstep(.4, .1, length(fract(p * 1.2) - .5)) * (.6 + uNear * 2.);` },
   teammate: { w: 46, h: 15, code: `
     // Three critics. They watch you, then each one gives its answer
     for(int i = 0; i < 3; i++){
@@ -141,9 +132,11 @@ export function installation(b: Board): Installation {
     }));
     m.position.set(0, BOARD_H / 2 + 2.4, 0.4); group.add(m);
   }
+  const award = b.id === 'wins' ? makeAward(near) : null;
+  if (award) { award.group.position.set(0, BOARD_H / 2 + 3.2, 0); group.add(award.group); }
   if (b.id === 'projectx' || b.id === 'about') group.add(swarm(b.id === 'about', near));
   return { group, update(n, c) {
-    near.value = n; const dx = c.x - b.pos.x, dz = c.z - b.pos.z;
+    near.value = n; award?.update(); const dx = c.x - b.pos.x, dz = c.z - b.pos.z;
     car.value.set(dx * b.normal.z - dz * b.normal.x, c.y - b.pos.y - BOARD_H / 2 - 8, Math.max(dx * b.normal.x + dz * b.normal.z, 1));
   } };
 }

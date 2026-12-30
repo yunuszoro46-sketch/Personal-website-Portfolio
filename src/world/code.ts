@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng } from '../core/math';
 import { NOISE, glow } from './atmosphere';
 
-/** Everything green: a giant dot-matrix figure over the canal, and the white rabbit that leads the way. */
+/** Everything green: a giant dot-matrix figure over the canal. */
 
 type V = [number, number, number];
 const len = (x: number, y: number, z: number) => Math.hypot(x, y, z);
@@ -89,7 +89,7 @@ export function makeFigure(detail: number): Figure {
         vec3 n = normalize(mat3(modelMatrix) * normal), V = normalize(cameraPosition - w.xyz);
         float facing = dot(n, V);
         float key = max(dot(normal, normalize(vec3(-.55,.5,.66))), 0.);
-        float rim = pow(1. - max(facing, 0.), 2.6);
+        float rim = pow(max(1. - max(facing, 0.), 0.), 2.6);
         float sweep = smoothstep(.12, 0., abs(fract(uTime * .11) * 6. - 3.6 - p.y));
         vB = (.03 + pow(key, 1.7) * .95 + rim * .55 + sweep * .7) * smoothstep(-.02, .16, facing) * (1. - low * .7) * (.75 + .5 * h);
         vB *= exp(-length(mv.xyz) * .0011);
@@ -106,96 +106,9 @@ export function makeFigure(detail: number): Figure {
   return { mesh, update(t) { mesh.rotation.y = Math.sin(t * 0.13) * 0.42; mesh.position.y = 128 + Math.sin(t * 0.3) * 2; } };
 }
 
-export interface Rabbit { group: THREE.Group; update(t: number, dt: number, speed: number): void; look: { value: number } }
-
-/** Runs toward -z. Each point carries the limb it belongs to, and the gallop happens on the GPU. */
-export function makeRabbit(): Rabbit {
-  const r = rng(21), pos: number[] = [], limb: number[] = [], piv: number[] = [], rnd: number[] = [];
-  const skin = (n: number, id: number, pivot: V, a: V, b: V, r1: number, r2: number, flat = 1) => {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), dir = B.clone().sub(A), L = dir.length();
-    dir.normalize();
-    const U = new THREE.Vector3(1, 0, 0), W = new THREE.Vector3().crossVectors(dir, U).normalize();
-    U.crossVectors(W, dir);
-    for (let i = 0; i < n; i++) {
-      const t = r() * (L + r1 + r2) - r1, k = Math.min(1, Math.max(0, t / L)), rad = r1 + (r2 - r1) * k;
-      const over = t < 0 ? -t : t > L ? t - L : 0;
-      const q = Math.sqrt(Math.max(rad * rad - over * over, 0)) * (0.86 + 0.16 * r()), th = r() * Math.PI * 2;
-      const p = A.clone().addScaledVector(dir, t).addScaledVector(U, Math.cos(th) * q * flat).addScaledVector(W, Math.sin(th) * q);
-      pos.push(p.x, p.y, p.z); limb.push(id); piv.push(...pivot); rnd.push(r());
-    }
-  };
-  // 0 body, 1 hind legs, 2 front legs, 3 ears, 4 tail
-  skin(1500, 0, [0, 0, 0], [0, 0.10, 0.62], [0, 0.02, -0.42], 0.46, 0.34);
-  skin(420, 0, [0, 0, 0], [0, 0.10, -0.45], [0, 0.34, -0.86], 0.28, 0.21);
-  skin(700, 0, [0, 0, 0], [0, 0.42, -0.90], [0, 0.35, -1.22], 0.265, 0.13);
-  for (const s of [-1, 1]) {
-    skin(330, 3, [0, 0.60, -0.86], [s * 0.10, 0.62, -0.86], [s * 0.17, 1.34, -0.70], 0.075, 0.085, 1);
-    skin(420, 1, [s * 0.26, 0.05, 0.62], [s * 0.27, 0.0, 0.60], [s * 0.28, -0.36, 0.32], 0.27, 0.12);
-    skin(260, 1, [s * 0.26, 0.05, 0.62], [s * 0.28, -0.38, 0.34], [s * 0.28, -0.66, 0.74], 0.085, 0.06);
-    skin(170, 1, [s * 0.26, 0.05, 0.62], [s * 0.28, -0.68, 0.76], [s * 0.28, -0.72, 0.42], 0.065, 0.055);
-    skin(300, 2, [s * 0.16, -0.05, -0.40], [s * 0.17, -0.12, -0.42], [s * 0.17, -0.72, -0.52], 0.12, 0.05);
-  }
-  skin(260, 4, [0, 0.2, 1.0], [0, 0.26, 1.08], [0, 0.32, 1.14], 0.15, 0.13);
-  // Loose characters shed behind it
-  for (let i = 0; i < 900; i++) { pos.push((r() - 0.5) * 0.9, (r() - 0.4) * 1.0, r() * 1.2 - 0.3); limb.push(9); piv.push(0, 0, 0); rnd.push(r()); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('limb', new THREE.Float32BufferAttribute(limb, 1));
-  g.setAttribute('piv', new THREE.Float32BufferAttribute(piv, 3));
-  g.setAttribute('rnd', new THREE.Float32BufferAttribute(rnd, 1));
-  // Brightest wins instead of adding up, so overlapping characters stay crisp and never burn out
-  const phase = { value: 0 }, run = { value: 0 }, look = { value: 1 };
-  const pts = new THREE.Points(g, glow({
-    blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-    uniforms: { uPh: phase, uRun: run, uK: look, uPx: { value: 1 } },
-    vertexShader: /* glsl */ `
-      attribute float limb, rnd; attribute vec3 piv; uniform float uTime, uPh, uRun, uPx; varying float vB, vG, vW;
-      vec3 rot(vec3 p, float a){ float c = cos(a), s = sin(a); return vec3(p.x, c*p.y - s*p.z, s*p.y + c*p.z); }
-      void main(){
-        vec3 p = position; float a = 0.; float s = sin(uPh);
-        if(limb > .5 && limb < 1.5) a = (-s * 1.05 - .1) * uRun;
-        else if(limb > 1.5 && limb < 2.5) a = (sin(uPh + 2.5) * 1.0) * uRun;
-        else if(limb > 2.5 && limb < 3.5) a = (.55 + .22*sin(uPh - .8)) * uRun + sin(uTime*1.7)*.06;
-        p = piv + rot(p - piv, a);
-        // Spine flexes through the stride
-        float k = (p.z) * (p.z) * .20 * uRun; p.y -= k * (.4 + .6 * cos(uPh)); p.y += .22 * uRun * sin(uPh + .9);
-        p = rot(p, .20 * uRun * cos(uPh + .6));
-        vW = 0.;
-        if(limb > 8.5){ float t = fract(rnd * 9. + uTime * (.5 + rnd)); p = position + vec3((rnd-.5)*t*1.6, -t*1.6*rnd, t*(1.2 + 4.5*uRun)); vW = t; }
-        vec4 mv = modelViewMatrix * vec4(p, 1.);
-        vG = floor(rnd * 60. + uTime * (2. + rnd * 6.));
-        vB = limb > 8.5 ? (1. - vW) * .55 : (.42 + .9 * fract(rnd * 17.)) ;
-        if(limb < .5 && length(vec2(position.z + 1.08, position.y - .47)) < .055) vB = 9.;
-        float px = uPx * length(modelMatrix[1].xyz) * (.040 + .022 * rnd) / -mv.z; vB *= clamp(px * px / 20., .25, 1.);
-        gl_PointSize = clamp(px, 1.5, 22.);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uK; varying float vB, vG, vW; ${NOISE}
-      void main(){
-        // Tiny 4x5 random glyphs that fall back to dots when small
-        vec2 c = floor(gl_PointCoord * vec2(5., 6.)); vec2 f = fract(gl_PointCoord * vec2(5., 6.));
-        float on = step(.46, hash2(c + vG * 7.3)) * step(.5, c.x) * step(.5, c.y);
-        gl_FragColor = vec4(mix(vec3(.10,1.,.32), vec3(.75,1.,.82), clamp(vB - .8, 0., 1.)) * on * min(vB, 1.7) * uK * .62, 1.);
-      }`,
-  }));
-  pts.frustumCulled = false;
-  const group = new THREE.Group();
-  group.add(pts);
-  group.scale.setScalar(1.9);
-  return {
-    group, look,
-    update(_t, dt, speed) {
-      const want = Math.min(1, speed / 12);
-      run.value += (want - run.value) * Math.min(1, dt * 4);
-      phase.value += dt * (2 + 11 * run.value);
-    },
-  };
-}
-
 /** Point sizes depend on the drawing buffer height. */
 export function setPointScale(o: THREE.Object3D, bufferHeight: number, fov: number) {
-  o.traverse((m) => {
+  o.traverse((m) => { // everything drawn as points, whichever group it is in
     const u = ((m as THREE.Points).material as THREE.ShaderMaterial | undefined)?.uniforms?.uPx;
     if (u) u.value = bufferHeight / (2 * Math.tan((fov * Math.PI) / 360));
   });

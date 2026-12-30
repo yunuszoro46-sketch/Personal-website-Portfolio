@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { CODE, HAZE, NOISE, shared } from './atmosphere';
 
+export const mirrorPace = { every: 2 };
 /** Street level: wet asphalt, pavements and puddles, and the harbour in the north. One planar mirror, broken up by the surface. */
 export function makeGround(resolution: number): Reflector {
   const water = new Reflector(new THREE.PlaneGeometry(4200, 4200), {
@@ -12,7 +13,7 @@ export function makeGround(resolution: number): Reflector {
       vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vWp;
         void main(){ vUv = textureMatrix * vec4(position, 1.); vWp = (modelMatrix * vec4(position,1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D tDiffuse; uniform float uTime; varying vec4 vUv; varying vec3 vWp;
+        uniform sampler2D tDiffuse; uniform float uTime, uRain, uWet, uSnow; varying vec4 vUv; varying vec3 vWp;
         ${NOISE}${HAZE}${CODE}
         float soft(vec2 p){ return .55*vnoise(p) + .28*vnoise(p*2.03+17.) + .14*vnoise(p*4.1+51.); }
         vec2 swell(vec2 p){
@@ -69,9 +70,9 @@ export function makeGround(resolution: number): Reflector {
           // Water lies in the hollows
           float pud = smoothstep(.46, .62, blot * .62 + vnoise(P * .17) * .38 + (kerb > .5 ? .1 : 0.));
           pud = max(pud * mix(.75, 1., road), harbour);
-          float wet = mix(.34 * mix(.6, 1., road), 1., pud);
+          float wet = mix(uWet * .5 * mix(.6, 1., road), mix(.55, 1., max(uWet, harbour)), pud);
           vec2 n = mix((vec2(vnoise(P * 2.1), vnoise(P * 2.1 + 31.)) - .5) * .30 * near_ + (vec2(vnoise(P * .5), vnoise(P * .5 + 11.)) - .5) * .10, swell(P) * mix(.12, .9, harbour), pud);
-          if(L < 110.) n += drops(P * 1.5) * .15 * exp(-L * .03) * mix(.35, 1., pud);
+          if(L < 110. && uRain > .03) n += drops(P * 1.5) * .15 * min(uRain, 1.) * exp(-L * .03) * mix(.35, 1., pud);
           vec2 uv = vUv.xy / vUv.w + n * vec2(.050, .085) / (1. + L * .006);
           // Long vertical smear, the way lights stretch on wet streets
           float len = mix(1.9, 1., pud);
@@ -79,9 +80,15 @@ export function makeGround(resolution: number): Reflector {
           for(int i=0;i<7;i++){ float k = (float(i) - 2.) * .0085 * len; float g = exp(-float(i)*.24);
             r += min(texture2D(tDiffuse, clamp(uv + vec2(n.x * k * 2., k), .001, .999)).rgb, vec3(6.)) * g; w += g; }
           r /= w;
-          float fres = .10 + .90 * pow(1. - abs(V.y), 2.6);
+          float fres = .10 + .90 * pow(max(1. - abs(V.y), 0.), 2.6);
           base = mix(base, vec3(.0012,.004,.006), max(pud * .7, harbour));
           vec3 col = base * (1.2 + streetGlow(vWp) * 5.) + r * fres * wet * vec3(.94,.97,1.);
+          // Snow lies where nothing drives, and in the ruts it turns to ice
+          float cold = max(zones(vWp).z, uSnow * .5) * (1. - harbour);
+          if(cold > .01){ float lie = smoothstep(.34, .62, vnoise(P * .22) * .6 + vnoise(P * 1.3) * .25 + (1. - road) * .32) * cold; col = mix(col, vec3(.050,.060,.067) * (.7 + .5 * vnoise(P * .6)) + streetGlow(vWp) * .035, lie * .85); }
+          // and in the sunset streets it is always autumn
+          if(zones(vWp).x > .01 && L < 170. && harbour < .5){ vec2 g = P * 1.7, id = floor(g), f = fract(g) - .5; float h = hash2(id + 7.), a = h * 40.; f -= (vec2(hash2(id + 3.), hash2(id + 9.)) - .5) * .5; f = vec2(cos(a) * f.x - sin(a) * f.y, sin(a) * f.x + cos(a) * f.y);
+            float lie = smoothstep(.42, .66, vnoise(P * .16) * .55 + (1. - road) * .3 + vnoise(P * .9) * .2), leaf = smoothstep(.17, .12, length(f * vec2(1., 2.1))) * step(1. - lie * .8, hash2(id + 21.)); col = mix(col, mix(vec3(.10,.018,.005), vec3(.20,.075,.012), h) * (.5 + streetGlow(vWp)), leaf * zones(vWp).x * smoothstep(170., 60., L)); }
           float code = harbour > .5 ? 0. : dissolve(vWp);
           if(code > .01){ vec2 c = codeRain(P, 4.); col = mix(col, col * .5 + mix(GREEN, vec3(.6,1.,.75), c.y) * c.x * .55, code); }
           gl_FragColor = vec4(applyHaze(col, vWp), 1.);
@@ -91,8 +98,8 @@ export function makeGround(resolution: number): Reflector {
   water.rotation.x = -Math.PI / 2;
   const u = (water.material as THREE.ShaderMaterial).uniforms;
   Object.assign(u, shared);
-  // The mirror is redrawn every second frame. It is projected onto the ground, so it stays in place in between.
+  // The mirror is redrawn every second frame, less often on a slow machine. It is projected onto the ground, so it stays in place in between.
   const mirror = water.onBeforeRender; let turn = 0;
-  water.onBeforeRender = function (...a) { if (turn++ % 2 === 0) mirror.apply(this, a); };
+  water.onBeforeRender = function (...a) { if (turn++ % mirrorPace.every === 0) mirror.apply(this, a); };
   return water;
 }

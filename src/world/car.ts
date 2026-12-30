@@ -26,12 +26,17 @@ const strip = (g: THREE.BufferGeometry) => { g.deleteAttribute('uv'); return g.i
 
 /** Body sections from nose to tail: z, then [y, half width] for floor, sill, belt and roof. */
 const SECTIONS: [number, P2, P2, P2, P2][] = [
-  [-1.62, [0.30, 0.50], [0.42, 0.62], [0.66, 0.62], [0.69, 0.52]],
-  [-0.62, [0.20, 0.78], [0.42, 1.00], [0.84, 0.97], [0.90, 0.84]],
-  [0.46, [0.16, 0.84], [0.42, 1.12], [0.94, 1.06], [1.37, 0.72]],
-  [1.50, [0.16, 0.84], [0.46, 1.17], [1.00, 1.13], [1.44, 0.74]],
-  [2.45, [0.28, 0.80], [0.56, 1.17], [1.06, 1.14], [1.30, 0.88]],
-  [3.02, [0.52, 0.74], [0.72, 1.08], [1.05, 1.08], [1.16, 0.94]],
+  [-1.86, [0.34, 0.60], [0.44, 0.74], [0.60, 0.76], [0.63, 0.66]],
+  [-0.66, [0.20, 0.80], [0.42, 0.98], [0.86, 0.96], [0.92, 0.84]],
+  [0.52, [0.16, 0.84], [0.42, 1.04], [0.98, 1.02], [1.40, 0.70]],
+  [1.42, [0.16, 0.84], [0.46, 1.06], [1.04, 1.04], [1.46, 0.68]],
+  [2.62, [0.30, 0.80], [0.58, 1.02], [1.02, 1.00], [1.20, 0.80]],
+  [3.16, [0.56, 0.70], [0.68, 0.92], [0.94, 0.92], [1.00, 0.82]],
+];
+/** The two long arms the car is built around: z, inner and outer x, floor, top, corner cut. */
+const ARM: [number, number, number, number, number, number][] = [
+  [-3.42, 0.90, 1.47, 0.00, 0.80, 0.09], [-2.3, 0.88, 1.49, -0.02, 0.88, 0.10], [-0.7, 0.90, 1.46, 0.03, 0.99, 0.12],
+  [0.9, 0.92, 1.38, 0.10, 1.07, 0.13], [2.3, 0.88, 1.27, 0.28, 1.05, 0.12], [3.24, 0.80, 1.12, 0.46, 0.94, 0.09],
 ];
 type P2 = [number, number];
 
@@ -94,63 +99,61 @@ export function makeCar(): CarModel {
   const frame: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) frame.push(box(0.06, 0.06, 1.24, s * 0.80, 1.14, -0.08, 0.412, s * -0.11), box(0.05, 0.52, 0.10, s * 0.9, 1.18, 0.48, 0, 0, s * 0.62), box(0.05, 0.52, 0.16, s * 0.93, 1.23, 1.5, 0, 0, s * 0.66));
   const both = (f: (s: number) => THREE.BufferGeometry) => bits.push(f(-1), f(1));
-  both((s) => box(0.34, 0.34, 1.0, s * 1.16, 0.42, 1.98));
-  both((s) => box(0.14, 0.46, 0.86, s * 1.2, 0.82, 2.1, 0, 0, s * 0.05));
-  both((s) => box(0.24, 0.24, 1.5, s * 1.08, 0.24, 0.4));
-  for (let i = 0; i < 6; i++) both((s) => box(0.05, 0.34, 0.05, s * 1.29, 0.84, 1.78 + i * 0.13, 0.35));
-  for (let i = 0; i < 7; i++) bits.push(box(1.15, 0.035, 0.09, 0, 1.44 - i * 0.028, 1.68 + i * 0.125, -0.5));
-  bits.push(box(1.36, 0.08, 0.26, 0, 1.49, 0.98), box(0.5, 0.12, 0.7, 0, 1.5, 1.42), box(0.86, 0.10, 0.62, 0, 0.83, -1.1, 0.1));
-  bits.push(box(0.56, 0.32, 0.5, 0, 0.46, -1.66), box(0.9, 0.14, 0.32, 0, 0.30, -1.62));
-  bits.push(box(1.5, 0.26, 0.34, 0, 0.44, 2.86), box(0.32, 0.44, 0.26, 0, 0.84, 3.02));
-  both((s) => box(0.05, 0.62, 0.7, s * 0.98, 1.36, 2.6, -0.42));
-  both((s) => box(0.02, 0.75, 0.02, s * 0.6, 1.8, 1.55, -0.18));
+  for (let i = 0; i < 9; i++) bits.push(box(1.12 - i * 0.012, 0.03, 0.085, 0, 1.468 - i * 0.026, 1.60 + i * 0.115, -0.42)); // louvres down the back
+  bits.push(box(1.24, 0.05, 0.2, 0, 1.475, 1.0), box(1.44, 0.22, 0.3, 0, 0.42, 3.0), box(1.5, 0.05, 0.34, 0, 1.03, 3.08, 0.12));
+  bits.push(box(1.0, 0.24, 0.5, 0, 0.44, -1.9), box(1.3, 0.05, 0.4, 0, 0.30, -1.95));
+  both((s) => box(0.014, 0.5, 0.014, s * 0.52, 1.7, 1.5, -0.3));
   add(trim, ...bits);
 
-  // Front pods: disc housings on arms, lamps down the leading edge
-  const side = new THREE.Shape();
-  side.moveTo(1.62, 0.24);
-  side.lineTo(1.62, 0.76); side.lineTo(0.55, 0.92); side.lineTo(0.1, 0.90);
-  side.absarc(0, 0.28, 0.63, Math.PI * 0.47, Math.PI * 1.5, false);
-  side.lineTo(0.45, -0.28); side.lineTo(0.95, 0.02); side.closePath();
-  const pod = strip(new THREE.ExtrudeGeometry(side, { depth: 0.40, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.07, bevelSegments: 3, curveSegments: 26 }));
-  pod.rotateY(-Math.PI / 2); // shape x -> world z, extrusion -> -x
-  const podAt = (s: number) => { const g = pod.clone(); g.translate(s * 1.14 + 0.2, 0.14, -2.02); return g; };
-  add(paint, podAt(-1), podAt(1));
-  const hub: THREE.BufferGeometry[] = [], shiny: THREE.BufferGeometry[] = [], lamps: THREE.BufferGeometry[] = [], orange: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) for (const f of [-1, 1]) {
-    const x = s * 1.14 + f * 0.29;
-    const disc = (r: number, d: number, off: number, seg = 28) => { const g = new THREE.CylinderGeometry(r, r, d, seg); g.rotateZ(Math.PI / 2); g.translate(x + f * off, 0.42, -2.02); return strip(g); };
-    hub.push(disc(0.40, 0.05, 0), disc(0.17, 0.12, 0.02, 12));
-    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; hub.push(box(0.05, 0.09, 0.22, x + f * 0.035, 0.42 + Math.sin(a) * 0.27, -2.02 + Math.cos(a) * 0.27, -a)); }
-  }
+  // The arms: one long folded shell on each side, open at the front, burning at the back
+  const lift = (secs: typeof ARM, side: number, close = true) => {
+    const t = new Panels(), ring = secs.map(([z, a, b, y0, y1, c]) => ([[a + c, y0], [b - c, y0], [b, y0 + c], [b, y1 - c], [b - c, y1], [a + c, y1], [a, y1 - c], [a, y0 + c]] as P2[]).map(([x, y]) => [x * side, y, z] as P));
+    const face = (a: P, b: P, c: P, d: P) => (side > 0 ? t.quad(a, b, c, d) : t.quad(d, c, b, a));
+    for (let i = 0; i < ring.length - 1; i++) for (let j = 0; j < 8; j++) { const k = (j + 1) % 8; face(ring[i][k], ring[i][j], ring[i + 1][j], ring[i + 1][k]); }
+    if (close) for (const [e, r] of [[0, ring[0]], [1, ring.at(-1)!]] as const) for (let j = 1; j < 7; j++) { const q = side > 0 === (e === 0); if (q) t.tri(r[0], r[j], r[j + 1]); else t.tri(r[0], r[j + 1], r[j]); }
+    return t.geometry();
+  };
+  const armAt = (z: number) => { let i = 0; while (i < ARM.length - 2 && ARM[i + 1][0] < z) i++; const a = ARM[i], b = ARM[i + 1], k = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0]))); return a.map((v, j) => v + (b[j] - v) * k); };
+  const works: THREE.BufferGeometry[] = [], pipes: THREE.BufferGeometry[] = [], strips: THREE.BufferGeometry[] = [], shiny: THREE.BufferGeometry[] = [], lamps: THREE.BufferGeometry[] = [], orange: THREE.BufferGeometry[] = [], cool: THREE.BufferGeometry[] = [], fire: THREE.BufferGeometry[] = [];
+  const rod = (r: number, len: number, x: number, y: number, z: number, rx = Math.PI / 2, ry = 0, seg = 10) => { const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateX(rx); g.rotateY(ry); g.translate(x, y, z); return strip(g); };
+  /** A bar lying along the arm's outer wall between two points, `off` proud of it. */
+  const along = (s: number, z0: number, z1: number, h: number, t: number, w = 0.014) => { const a = armAt(z0), b = armAt(z1), len = Math.hypot(z1 - z0, b[2] - a[2]), y0 = a[3] + (a[4] - a[3]) * h, y1 = b[3] + (b[4] - b[3]) * h; return box(w, t, len, s * ((a[2] + b[2]) / 2 + 0.004), (y0 + y1) / 2, (z0 + z1) / 2, -Math.atan2(y1 - y0, z1 - z0), s * Math.atan2(b[2] - a[2], z1 - z0)); };
+  const collar: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 9; i++) { const a = Math.PI * (0.98 + i * 0.045); shiny.push(box(0.3, 0.1, 0.03, s * 1.14, 0.42 + Math.sin(a) * 0.70, -2.02 + Math.cos(a) * 0.70, -(a - Math.PI))); }
-    for (let i = 0; i < 3; i++) lamps.push(box(0.24, 0.10, 0.04, s * 1.14, 0.84 - i * 0.14, -2.60 - i * 0.055, 0.35 - i * 0.12));
-    orange.push(box(0.08, 0.05, 0.1, s * 1.14, 1.06, -1.7), box(0.1, 0.05, 0.05, s * 0.66, 1.53, 0.92), box(0.05, 0.04, 0.3, s * 1.3, 0.3, 1.5));
+    // A worn bronze frame around the mouth, a black grille in it, small lights top and bottom
+    collar.push(lift([[-3.50, 0.885, 1.485, -0.015, 0.815, 0.10], [-3.36, 0.875, 1.495, -0.025, 0.830, 0.10]], s), lift([[-2.36, 0.872, 1.498, -0.03, 0.887, 0.105], [-2.31, 0.872, 1.498, -0.03, 0.890, 0.105]], s));
+    works.push(box(0.44, 0.68, 0.02, s * 1.185, 0.40, -3.505)); for (let i = 0; i < 15; i++) works.push(box(0.17, 0.016, 0.03, s * 1.185, 0.13 + i * 0.039, -3.525, 0.5));
+    strips.push(box(0.10, 0.028, 0.02, s * 1.185, 0.725, -3.522)); cool.push(box(0.10, 0.020, 0.02, s * 1.185, 0.675, -3.522), box(0.10, 0.020, 0.02, s * 1.185, 0.095, -3.522));
+    // The tall blade of white light, and thin dashes behind it
+    strips.push(box(0.018, 0.66, 0.055, s * 1.496, 0.41, -3.02, 0.05), along(s, -2.12, -1.62, 0.76, 0.022), along(s, -2.12, -1.62, 0.26, 0.022), along(s, 0.2, 0.62, 0.72, 0.016));
+    pipes.push(box(0.020, 0.56, 0.10, s * 1.494, 0.40, -2.84, 0.05), along(s, -2.28, 0.86, 0.9, 0.020, 0.018), along(s, 0.92, 3.1, 0.9, 0.018, 0.018));
+    // Panels: a sunk window of machinery, seams, a hatch
+    works.push(along(s, -0.35, 1.35, 0.56, 0.36, 0.012), along(s, 1.7, 2.7, 0.52, 0.22, 0.012), along(s, -2.2, -0.55, 0.5, 0.012), along(s, -1.5, -0.6, 0.38, 0.10, 0.012), along(s, 1.45, 3.1, 0.14, 0.02));
+    for (const z of [-1.36, -0.5, 1.5]) { const a = armAt(z); works.push(box(0.012, (a[4] - a[3]) * 0.78, 0.018, s * a[2], (a[3] + a[4]) / 2, z)); }
+    for (let i = 0; i < 9; i++) pipes.push(along(s, -0.26 + i * 0.17, -0.20 + i * 0.17, 0.56, 0.26, 0.018));
+    // Machinery on the inner wall, and the headlamp that hangs from it
+    for (let i = 0; i < 5; i++) pipes.push(rod(0.018 + (i % 2) * 0.012, 1.3, s * (0.865 - (i % 2) * 0.02), 0.20 + i * 0.12, -2.5));
+    works.push(box(0.10, 0.30, 0.34, s * 0.83, 0.46, -2.22), box(0.08, 0.5, 0.12, s * 0.86, 0.42, -2.9), box(0.09, 0.42, 0.18, s * 0.86, 0.42, -1.98), rod(0.135, 0.22, s * 0.74, 0.50, -2.34, Math.PI / 2, 0, 24));
+    const ring = strip(new THREE.TorusGeometry(0.125, 0.018, 8, 26)); ring.translate(s * 0.74, 0.50, -2.455); shiny.push(ring); lamps.push(rod(0.095, 0.02, s * 0.74, 0.50, -2.456, Math.PI / 2, 0, 24));
+    // Top of the arm: a long seam and vents
+    for (let i = 0; i < 7; i++) { const z = -1.95 + i * 0.11, a = armAt(z); works.push(box(0.24, 0.018, 0.05, s * 1.18, a[4] + 0.004, z, 0.4)); }
+    // Tail: a white-hot crescent in a black throat
+    const t = ARM.at(-1)!, cx = (t[1] + t[2]) / 2, cy = (t[3] + t[4]) / 2; works.push(box(0.27, 0.40, 0.02, s * cx, cy, 3.245)); pipes.push(...[-1, 1].map((e) => box(0.30, 0.02, 0.10, s * cx, cy + e * 0.225, 3.24)));
+    for (let i = 0; i < 9; i++) { const a = -0.95 + i * 0.2375; fire.push(box(0.040, 0.060, 0.02, s * (cx - 0.12 + Math.cos(a) * 0.16), cy + Math.sin(a) * 0.19, 3.262, 0, 0, a)); }
+    orange.push(box(0.05, 0.018, 0.12, s * 1.18, armAt(-2.7)[4] + 0.008, -2.7), box(0.08, 0.03, 0.04, s * 0.60, 1.50, 0.98));
   }
-  // The working parts, left open to the rain: pipes and couplings along each pod, louvres, bolts, a cooling grille on the nose
-  const works: THREE.BufferGeometry[] = [], pipes: THREE.BufferGeometry[] = [], strips: THREE.BufferGeometry[] = [];
-  const rod = (r: number, len: number, x: number, y: number, z: number, rx = Math.PI / 2, ry = 0) => { const g = new THREE.CylinderGeometry(r, r, len, 10); g.rotateX(rx); g.rotateY(ry); g.translate(x, y, z); return strip(g); };
-  for (const s of [-1, 1]) {
-    const top = (z: number) => 1.055 - (z + 1.47) * 0.15;
-    for (let i = 0; i < 9; i++) works.push(box(0.26, 0.022, 0.05, s * 1.14, top(-1.36 + i * 0.1) + 0.012, -1.36 + i * 0.1, 0.55));
-    for (const e of [-0.17, 0.17]) works.push(box(0.018, 0.026, 1.0, s * 1.14 + e, top(-0.95) + 0.006, -0.95, 0.15));
-    works.push(box(0.05, 0.16, 0.9, s * 0.86, 0.72, -0.98), rod(0.075, 0.42, s * 0.8, 0.80, -1.28), box(0.16, 0.05, 0.05, s * 0.8, 0.88, -1.4), box(0.16, 0.05, 0.05, s * 0.8, 0.88, -1.14));
-    pipes.push(rod(0.022, 1.05, s * 0.835, 0.86, -0.92), rod(0.016, 1.15, s * 0.80, 0.79, -0.86), rod(0.03, 0.05, s * 0.835, 0.86, -0.62), rod(0.03, 0.05, s * 0.835, 0.86, -1.02), rod(0.018, 0.22, s * 0.86, 0.95, -1.46, 0.5));
-    for (let i = 0; i < 5; i++) works.push(rod(0.012, 0.012, s * 0.955, top(-1.4 + i * 0.22) + 0.004, -1.4 + i * 0.22, 0));
-    // An angular line of white light, thrown back along each side
-    strips.push(box(0.014, 0.034, 0.72, s * 1.395, 0.62, -1.02, 0.62), box(0.014, 0.034, 0.5, s * 1.395, 0.415, -0.62), box(0.014, 0.026, 0.62, s * 1.185, 0.52, 0.95));
-  }
-  for (let i = 0; i < 6; i++) works.push(box(0.5, 0.02, 0.04, 0, 0.895 - i * 0.004, -0.88 - i * 0.075, 0.5));
-  works.push(box(0.03, 0.03, 0.62, -0.33, 0.885, -1.1, 0.1), box(0.03, 0.03, 0.62, 0.33, 0.885, -1.1, 0.1));
-  for (const x of [-0.4, 0.4]) for (const z of [-0.84, -1.36]) pipes.push(rod(0.016, 0.014, x, 0.885 + (z + 1.1) * -0.1, z, 0));
-  add(trim, ...works); add(bronze, ...pipes); add(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.85, 2.1) }), ...strips);
-  add(trim, ...hub); add(chrome, ...shiny); add(white, ...lamps); add(amber, ...orange);
+  add(paint, lift(ARM, -1), lift(ARM, 1));
+  // The hood between the arms: long shut lines and cooling slats, like a grand piano left out in the rain
+  for (let i = 0; i < 8; i++) { const z = -0.92 - i * 0.105, y = 0.63 + ((z + 1.86) / 1.2) * 0.29 + 0.03; works.push(box(0.92 - i * 0.02, 0.018, 0.045, 0, y, z, 0.55)); }
+  for (const x of [-0.52, 0.52]) works.push(box(0.026, 0.03, 1.02, x, 0.785, -1.30, -0.237));
+  add(trim, ...works); add(bronze, ...pipes, ...collar); add(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 2.5, 2.8) }), ...strips); add(teal, ...cool);
+  add(chrome, ...shiny); add(white, ...lamps); add(amber, ...orange);
+  const hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.5, 0.5) }); add(hot, ...fire);
 
-  // Rear: twin stacks of three red bars, as wide as the car
-  const bars: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) bars.push(box(0.66, 0.045, 0.05, s * 0.58, 1.02 - i * 0.095, 3.05 - i * 0.005));
-  add(red, ...bars, box(0.12, 0.12, 0.05, 0, 0.92, 3.16));
+  // Rear: one thin red line the width of the car, broken by the arms and turned up at the ends
+  const bars: THREE.BufferGeometry[] = [box(1.30, 0.030, 0.03, 0, 0.885, 3.175)];
+  for (const s of [-1, 1]) bars.push(box(0.20, 0.030, 0.03, s * 0.70, 0.825, 3.17, 0, 0, s * 0.75), box(0.24, 0.022, 0.03, s * 0.42, 0.79, 3.175));
+  add(red, ...bars);
 
   // Inside: seats, driver, instrument glow
   const cabin = [glassMesh, add(trim, ...frame)];
@@ -173,9 +176,9 @@ export function makeCar(): CarModel {
     group.add(m);
     return u;
   };
-  const tails = [flare(-0.58, 0.93, 3.1, 2.2, 0.55, [0.5, 0.03, 0.015], 1), flare(0.58, 0.93, 3.1, 2.2, 0.55, [0.5, 0.035, 0.015], 1)];
-  for (const s of [-1, 1]) flare(s * 1.14, 0.72, -2.7, 2.8, 1.5, [0.34, 0.46, 0.56], -1);
-  const lifts = [flare(-1.14, -0.25, -2.0, 2.4, 1.1, [1, 0.45, 0.14], 0), flare(1.14, -0.25, -2.0, 2.4, 1.1, [1, 0.45, 0.14], 0), flare(0, 0.05, 2.2, 3.6, 1.1, [1, 0.38, 0.12], 0)];
+  const tails = [flare(0, 0.885, 3.2, 2.6, 0.42, [0.42, 0.025, 0.012], 1), flare(-0.96, 0.70, 3.35, 1.5, 1.1, [0.62, 0.22, 0.06], 1), flare(0.96, 0.70, 3.35, 1.5, 1.1, [0.62, 0.22, 0.06], 1)];
+  for (const s of [-1, 1]) flare(s * 0.74, 0.50, -2.5, 2.8, 1.5, [0.34, 0.46, 0.56], -1);
+  const lifts = [flare(-1.18, -0.22, -2.4, 2.4, 0.9, [1, 0.45, 0.14], 0), flare(1.18, -0.22, -2.4, 2.4, 0.9, [1, 0.45, 0.14], 0), flare(0, 0.05, 2.2, 3.2, 1.1, [1, 0.38, 0.12], 0)];
   const beacons = [flare(-0.3, 1.6, 0.98, 2.2, 1.6, [0.5, 0.2, 0.05], 0), flare(0.3, 1.6, 0.98, 2.2, 1.6, [0.04, 0.26, 0.32], 0)];
 
   const cone = new THREE.CylinderGeometry(0.12, 4.2, 30, 20, 1, true); cone.translate(0, -15, 0); cone.rotateX(Math.PI / 2 + 0.07);
@@ -183,9 +186,9 @@ export function makeCar(): CarModel {
     const m = new THREE.Mesh(cone, glow({
       side: THREE.DoubleSide,
       vertexShader: `varying float vY; varying vec3 vN, vV; void main(){ vY = clamp(-position.z/30.,0.,1.); vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalMatrix*normal; vV = mv.xyz; gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: `varying float vY; varying vec3 vN, vV; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(.72,.90,1.)*pow(f,2.2)*pow(1.-vY,2.)*.17, 1.); }`,
+      fragmentShader: `varying float vY; varying vec3 vN, vV; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(.72,.90,1.)*pow(f,2.2)*pow(max(1.-vY, 0.),2.)*.17, 1.); }`,
     }));
-    m.position.set(s * 1.14, 0.7, -2.6); m.rotation.y = s * -0.05;
+    m.position.set(s * 0.74, 0.5, -2.5); m.rotation.y = s * -0.05;
     m.layers.set(NO_REFLECT);
     group.add(m);
   }
@@ -193,7 +196,7 @@ export function makeCar(): CarModel {
   const spill = new THREE.Mesh(new THREE.PlaneGeometry(24, 46), glow({
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { uK: { value: 1 } },
     vertexShader: 'varying vec2 vP; varying vec3 vW; void main(){ vP = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uK; varying vec2 vP; varying vec3 vW; ${NOISE} void main(){ float y = (vP.y + 23.) / 46.; float w = 1.6 + y * 8.; float a = exp(-pow((abs(vP.x) - 1.1 - y * 1.2) / w * 1.9, 2.)) * smoothstep(.02, .16, y) * pow(1. - y, 2.2); gl_FragColor = vec4(vec3(.80,.93,1.) * 1.35 * a * (.35 + .9 * vnoise(vW.xz * 2.3)) * .26 * uK, 1.); }`,
+    fragmentShader: `uniform float uK; varying vec2 vP; varying vec3 vW; ${NOISE} void main(){ float y = (vP.y + 23.) / 46.; float w = 1.6 + y * 8.; float a = exp(-pow((abs(vP.x) - 1.1 - y * 1.2) / w * 1.9, 2.)) * smoothstep(.02, .16, y) * pow(max(1. - y, 0.), 2.2); gl_FragColor = vec4(vec3(.80,.93,1.) * 1.35 * a * (.35 + .9 * vnoise(vW.xz * 2.3)) * .26 * uK, 1.); }`,
   }));
   spill.rotation.order = 'YXZ'; spill.rotation.x = -Math.PI / 2; spill.layers.set(NO_REFLECT); group.add(spill);
   group.scale.setScalar(1.35);
@@ -208,6 +211,7 @@ export function makeCar(): CarModel {
       (spill.material as THREE.ShaderMaterial).uniforms.uK.value = Math.max(0, 1 - group.position.y / 16);
       glowK += ((0.5 + Math.abs(s.throttle) * 0.5 + s.boost * 1.3) - glowK) * Math.min(1, dt * 6);
       tails.forEach((u) => (u.uK.value = glowK * 0.7));
+      hot.color.setRGB(1.6 + glowK * 2.6, 0.45 + glowK * 1.2, 0.12 + glowK * 0.6);
       red.color.setRGB(1.5 + glowK * 1.5, 0.05 + glowK * 0.09, 0.03 + glowK * 0.05);
       lifts.forEach((u, i) => (u.uK.value = 0.26 + s.climb * 0.5 + s.boost * 0.5 + Math.sin(time * 31 + i * 2) * 0.05));
       const blink = Math.sin(time * 1.6);

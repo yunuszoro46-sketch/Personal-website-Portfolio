@@ -1,5 +1,6 @@
-import { CEILING, LIMIT, clearPath, collide, type City } from './city';
+import { clearPath, collide, type City } from './city';
 import { clamp, damp, lerp, wrapAngle, type V3 } from './math';
+import { ceilingAt, keepIn, landAt } from './outland';
 
 /** All inputs run from -1 to 1. Let go of everything and the car hovers in place. */
 export interface Controls { steer: number; throttle: number; lift: number; boost: boolean }
@@ -10,7 +11,7 @@ export const RADIUS = 3.4;
 /** Lowest the car's centre goes: wheels on the road. */
 export const FLOOR = 1.6;
 /** 1 with the wheels on the road, 0 in the air. */
-export const grounded = (c: Car) => clamp(1 - (c.pos.y - FLOOR) / 2.6, 0, 1);
+export const grounded = (c: Car) => clamp(1 - (c.pos.y - landAt(c.pos.x, c.pos.z) - FLOOR) / 2.6, 0, 1);
 
 export const newCar = (): Car => ({ pos: { x: 9, y: FLOOR, z: 640 }, yaw: 0, yawRate: 0, push: 0, speed: 0, climb: 0, pitch: 0, roll: 0 });
 export const idle = (): Controls => ({ steer: 0, throttle: 0, lift: 0, boost: false });
@@ -47,7 +48,8 @@ export function stepCar(c: Car, k: Controls, city: City, dt: number): StepResult
   for (let i = 0; i < n; i++) {
     const s = dt / n;
     c.pos.x += f.x * c.speed * s; c.pos.y += c.climb * s; c.pos.z += f.z * c.speed * s;
-    hit = collide(city, c.pos, RADIUS) ?? hit;
+    // Where two walls meet, leaving one can mean entering the other
+    for (let t = 0; t < 3; t++) { const h = collide(city, c.pos, RADIUS); if (!h) break; hit = h; }
   }
   if (hit?.y === -1) c.climb = Math.min(c.climb, 0);
   if (hit && hit.y === 0) {
@@ -58,11 +60,9 @@ export function stepCar(c: Car, k: Controls, city: City, dt: number): StepResult
       c.yaw = wrapAngle(c.yaw + clamp(wrapAngle(wall - c.yaw), -2.4 * dt, 2.4 * dt));
     }
   }
-  if (c.pos.y < FLOOR) { c.pos.y = FLOOR; c.climb = Math.max(c.climb, 0); }
-  if (c.pos.y > CEILING) { c.pos.y = CEILING; c.climb = Math.min(c.climb, 0); }
-  const edge = Math.max(Math.abs(c.pos.x), Math.abs(c.pos.z)) > LIMIT;
-  c.pos.x = clamp(c.pos.x, -LIMIT, LIMIT);
-  c.pos.z = clamp(c.pos.z, -LIMIT, LIMIT);
+  const edge = keepIn(c.pos), low = landAt(c.pos.x, c.pos.z) + FLOOR, high = ceilingAt(c.pos.x, c.pos.z);
+  if (c.pos.y < low) { c.pos.y = low; c.climb = Math.max(c.climb, 0); }
+  if (c.pos.y > high) { c.pos.y = Math.max(high, c.pos.y - 40 * dt); c.climb = Math.min(c.climb, 0); }
   return { hit, edge };
 }
 

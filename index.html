@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Yunus Been Hashem: a night drive through my work</title>
-  <meta name="description" content="Fly a black car through a rain-soaked future city and read Yunus Been Hashem's portfolio on its billboards. AI and full-stack projects from Dhaka.">
+  <meta name="description" content="Fly a black car through a future city under a black hole and read Yunus Been Hashem's portfolio on its billboards. AI and full-stack projects from Dhaka.">
   <meta name="theme-color" content="#0b0a0c">
   <meta property="og:title" content="Yunus Been Hashem: a night drive through my work">
   <meta property="og:description" content="A playable portfolio. Fly through the city, read the billboards.">
@@ -19,9 +19,17 @@
 </head>
 <body>
   <div id="game">
-    <canvas id="view" tabindex="-1" aria-label="A flying car in a rainy neon city. The same content is available as a plain page."></canvas>
+    <canvas id="view" tabindex="-1" aria-label="A flying car in a future city at night. The same content is available as a plain page."></canvas>
 
-    <div id="loader" role="status"><div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><p><span id="loadtext">Building the city</span></p></div>
+    <div id="loader" role="status"><div class="snow" aria-hidden="true"></div><p><span id="loadtext">Building the city</span></p></div>
+    <script>
+      // Television snow. One small picture of noise, moved about by CSS, so it keeps running while the city is built.
+      (function () {
+        var c = document.createElement('canvas'), n = 320, x; c.width = c.height = n; x = c.getContext('2d'); if (!x) return;
+        var d = x.createImageData(n, n); for (var i = 0; i < d.data.length; i += 4) { var v = Math.random(); d.data[i] = d.data[i + 1] = d.data[i + 2] = v < .5 ? v * 60 : 90 + v * 150; d.data[i + 3] = 255; }
+        x.putImageData(d, 0, 0); document.querySelector('#loader .snow').style.backgroundImage = 'url(' + c.toDataURL() + ')';
+      })();
+    </script>
 
     <div id="opening" aria-hidden="true"><p>Somewhere in the future</p><p>A city. A journey. A developer.</p></div>
     <section id="title" aria-label="Start" hidden>
@@ -44,10 +52,10 @@
         <button id="help" class="tool" aria-expanded="false" aria-controls="keys">Controls</button>
         <button class="tool" data-page>Page</button>
       </div>
-      <canvas id="map" width="528" height="298" aria-hidden="true"></canvas>
       <div id="speed" aria-hidden="true"><b>0</b><span>km/h</span><em>0 m</em></div>
       <button id="prompt" hidden></button>
       <p id="note" role="status"></p>
+      <p id="years" aria-live="off" hidden></p>
       <div id="keys" hidden></div>
       <div id="touch" aria-hidden="true">
         <div id="stick"><i></i></div>
@@ -57,9 +65,9 @@
 
     <aside id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden></aside>
     <section id="end" role="dialog" aria-modal="true" aria-label="All billboards read" hidden>
-      <p class="card">Back to zero.</p>
+      <p class="weight">See you, space cowboy…</p>
       <p>That was every billboard. If something caught your eye, I would like to hear about it.</p>
-      <div class="row"><button class="btn hot" id="end-contact">Contact me</button><button class="btn" id="end-again">Keep driving</button></div>
+      <div class="row"><button class="btn hot" id="end-contact">Contact me</button><button class="btn" id="end-again">Keep driving</button><button class="btn" id="end-fall">Fall into the black hole</button></div>
     </section>
   </div>
 

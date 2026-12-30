@@ -4,7 +4,6 @@ import { DECK, type City } from '../core/city';
 import { rng } from '../core/math';
 import { BAR, BOOTH, STATION } from '../core/places';
 import { HAZE, NOISE, glow, shared } from './atmosphere';
-import { DISPLAY } from './signs';
 import { paint, painted, parts } from './street';
 
 type Ctx = CanvasRenderingContext2D;
@@ -73,7 +72,7 @@ function interiors(): { map: THREE.CanvasTexture; cells: Record<string, Cell> } 
     rect(x, '#0a0604', 0, 0, 900, 256); x.textBaseline = 'alphabetic'; x.font = '400 40px "B612 Mono"'; x.fillStyle = '#ff9a3c';
     for (const [i, t] of ['02:07  HOME            LATE', '02:07  HOME            LATE', '--:--  ANYWHERE        ----', 'THANK YOU FOR WAITING'].entries()) { x.globalAlpha = i === 3 ? 0.55 : 1; x.fillText(t, 26, 60 + i * 56); } x.globalAlpha = 1;
   });
-  inside('name', () => { rect(x, '#e4d3a8', 0, 0, 1180, 150); rect(x, '#8c3a1c', 0, 112, 1180, 16); x.fillStyle = '#1a100a'; x.textAlign = 'center'; x.font = `400 100px ${DISPLAY}`; x.fillText('YESTERDAY STATION', 590, 96); });
+  inside('name', () => { rect(x, '#e4d3a8', 0, 0, 1180, 150); rect(x, '#8c3a1c', 0, 112, 1180, 16); x.fillStyle = '#1a100a'; x.textAlign = 'center'; x.font = '400 40px "B612 Mono"'; x.fillText('~/yesterday', 590, 74); });
   inside('phone', () => { const g = x.createLinearGradient(0, 0, 0, 300); g.addColorStop(0, '#fff0c8'); g.addColorStop(1, '#a35a22'); x.fillStyle = g; x.fillRect(0, 0, 200, 300); rect(x, BLACK, 66, 120, 68, 90); rect(x, BLACK, 56, 104, 88, 18); rect(x, '#fff0c8', 82, 140, 36, 36); rect(x, BLACK, 60, 122, 8, 120); });
   inside('wing', () => { rect(x, '#0b0705', 0, 0, 600, 300); });
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
@@ -195,7 +194,7 @@ export function makeLandmarks(city: City): Landmarks {
 function barSign(): THREE.Mesh {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const x = c.getContext('2d')!; x.lineCap = x.lineJoin = 'round';
   const tube = (draw: () => void, color: string) => { x.strokeStyle = color; x.shadowColor = color; for (const [w, b, a] of [[16, 34, 0.35], [9, 14, 0.8], [3.5, 0, 1]] as const) { x.lineWidth = w; x.shadowBlur = b; x.globalAlpha = a; if (!b) x.strokeStyle = '#fff1dc'; draw(); } x.globalAlpha = 1; };
-  x.textBaseline = 'alphabetic'; x.font = `400 250px ${DISPLAY}`; tube(() => x.strokeText('THE LAST SET', 214, 290, 780), '#ff5a24');
+  x.textBaseline = 'alphabetic'; tube(() => { for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(250, 110 + i * 34); x.lineTo(960, 110 + i * 34); x.stroke(); } }, '#a8371a'); tube(() => { for (const [a, b] of [[330, 178], [450, 144], [570, 195], [690, 127], [850, 212]]) { x.beginPath(); x.ellipse(a, b, 19, 14, -.35, 0, 7); x.moveTo(a + 18, b - 6); x.lineTo(a + 18, b - 92); x.stroke(); } }, '#ff5a24');
   tube(() => { x.beginPath(); x.moveTo(28, 62); x.quadraticCurveTo(74, 44, 84, 92); x.lineTo(104, 262); x.quadraticCurveTo(116, 346, 160, 300); x.quadraticCurveTo(178, 270, 172, 196); x.moveTo(146, 192); x.lineTo(198, 176); x.moveTo(84, 130); x.lineTo(62, 134); x.moveTo(90, 176); x.lineTo(68, 180); x.moveTo(96, 222); x.lineTo(74, 226); x.stroke(); }, '#ffb347');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 5.25), glow({ uniforms: { tMap: { value: t } }, side: THREE.DoubleSide,
@@ -220,7 +219,7 @@ function sparks(): THREE.Points {
 function adverts(): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 2048; const x = c.getContext('2d')!;
   const cell = (a: number, b: number, w: number, h: number, bg: string, f: () => void) => { x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip(); x.translate(a, b); rect(x, bg, 0, 0, w, h); f(); x.restore(); };
-  const word = (t: string, a: number, b: number, px: number, color: string, w = 2000) => { x.font = `400 ${px}px ${DISPLAY}`; x.fillStyle = color; x.fillText(t, a, b, w); };
+  const word = (t: string, a: number, b: number, px: number, color: string, w = 2000) => { if (px > 150) return; x.font = '400 25px "B612 Mono"'; x.fillStyle = color; x.fillText(`# ${t.toLowerCase()}`, a, b, w); };
   x.textBaseline = 'alphabetic';
   // Wide ones wrap a street corner
   cell(0, 0, 2048, 512, '#16323a', () => { // an eye, closing

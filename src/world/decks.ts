@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { City } from '../core/city';
+import { onArt } from '../core/gallery';
 import { rng } from '../core/math';
 import { hazy } from './atmosphere';
 
@@ -12,7 +13,7 @@ export function makeDecks(city: City): THREE.Group {
   for (const b of towers) {
     if (at.length >= 26) break;
     if (r() < 0.5) continue;
-    const s = b.x > 0 ? -1 : 1;
+    const s = b.x > 0 ? -1 : 1; if (onArt(b.x + (s * b.w) / 2, 60, b.z, 12)) continue;
     at.push(new THREE.Vector3(b.x + (s * b.w) / 2, 34 + r() * Math.min(60, b.y1 - 40), b.z + (r() - 0.5) * b.d * 0.4));
   }
   const pts = [[0, -7], [2.2, -6.6], [3.4, -4.4], [7.6, -2.6], [10.4, -0.9], [10.8, 0], [10.2, 0.5], [9.7, 0.2], [0, 0.2]].map(([x, y]) => new THREE.Vector2(x, y));

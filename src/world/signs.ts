@@ -1,3 +1,4 @@
+import { onArt } from '../core/gallery';
 import * as THREE from 'three';
 import { rng } from '../core/math';
 import { districtAt } from '../core/districts';
@@ -7,21 +8,18 @@ import { HAZE, NOISE, shared, hazy } from './atmosphere';
 
 export const DISPLAY = '"League Gothic"';
 
-/** Shop names, streets and rivers of Dhaka, mixed with the languages Yunus writes. */
-const WORDS = [
-  'TEA', 'DHAKA', 'BIRYANI', 'RICKSHAW', 'NILKHET', 'PHARMACY', 'CINEMA', 'RAIN',
-  'PADMA', 'MEGHNA', 'HILSA', 'HOTEL', '2099', 'RICE & BHORTA', 'SHAPLA', 'BOOKS',
-  'TYPESCRIPT', 'C++', 'PYTHON', 'NEXT.JS', 'JAVA', 'REACT', 'NODE.JS', 'FASTAPI',
-  'OPEN 24H', 'NOODLES', 'JAZZ BAR', 'ZERO', 'ARCADE', 'MIRPUR', 'GULISTAN', 'SADARGHAT',
-];
-/** Neon with a picture: [drawing, word]. */
-const PICTURES = [['glass', 'BAR'], ['bowl', 'RAMEN'], ['fish', 'HILSA'], ['arrow', 'HOTEL'], ['cup', 'TEA'], ['moon', 'ROOMS'], ['note', 'LIVE'], ['rain', 'UMBRELLAS']];
-/** The city talks to itself. */
+const MONO = '"B612 Mono", monospace';
+/** Yunus wanted no words in the city: signs are shapes, and what must be said is a line or two of tiny terminal. */
+const MARKS = 32;
+const PICTURES = ['glass', 'bowl', 'fish', 'arrow', 'cup', 'moon', 'note', 'rain'];
 const NOTES = [
-  ['CALL HOME.', 'THEY KEPT YOUR NUMBER'], ['LOST UMBRELLAS', 'RETURNED HERE'], ['WE REPAIR', 'OLD RADIOS'], ['LAST TRAIN', 'WAS 28 YEARS AGO'],
-  ['STILL OPEN', 'IN CASE YOU COME BACK'], ['THE CITY', 'REMEMBERS YOU'], ['WHO LEFT', 'THE LIGHT ON?'], ['AGAIN', 'FROM ZERO'],
+  ['$ call home', 'they kept your number'], ['$ ls umbrellas/', 'lost  found  yours'], ['$ fix radio --old', 'done. still sad.'], ['$ next train', 'late'],
+  ['$ uptime', '28 years, no reboot'], ['$ whoami', 'someone, driving'], ['$ kill light', 'permission denied'], ['$ git init', 'again, from zero'],
 ];
-const CELLS = WORDS.length + PICTURES.length + NOTES.length, ROWS = CELLS / 4;
+/** A few words of code under a shape, as small as a serial number. */
+const TAGS = ['tail -f rain.log', '0x1F', 'sleep 1', ':wq', 'ping home', 'exit 0', '// todo', 'nil'];
+const FISH = MARKS + PICTURES.indexOf('fish');
+const CELLS = MARKS + PICTURES.length + NOTES.length, ROWS = CELLS / 4;
 const COLS = 4;
 
 function canvas(w: number, h: number) {
@@ -30,57 +28,27 @@ function canvas(w: number, h: number) {
   return { c, x: c.getContext('2d')! };
 }
 
-function fit(x: CanvasRenderingContext2D, text: string, font: (px: number) => string, maxW: number, maxPx: number) {
-  let px = maxPx;
-  x.font = font(px);
-  const w = x.measureText(text).width;
-  if (w > maxW) px *= maxW / w;
-  x.font = font(px);
-  return px;
-}
-
 /** Red channel = tube, green = glow, blue = backing board. */
 function signAtlas(): THREE.CanvasTexture {
   const { c, x } = canvas(2048, ROWS * 256);
   x.fillStyle = '#000'; x.fillRect(0, 0, 2048, ROWS * 256);
   x.globalCompositeOperation = 'lighter';
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  WORDS.forEach((word, i) => {
-    const cx = (i % COLS) * 512, cy = Math.floor(i / COLS) * 256;
-    x.save();
-    x.beginPath(); x.rect(cx, cy, 512, 256); x.clip();
-    x.fillStyle = 'rgb(0,0,150)'; x.fillRect(cx + 14, cy + 14, 484, 228);
-    const px = fit(x, word, (p) => `400 ${p}px ${DISPLAY}`, 410, 205);
-    const ty = cy + 128 + px * 0.04;
-    x.shadowColor = 'rgb(0,255,0)'; x.shadowBlur = 34;
-    x.fillStyle = 'rgb(0,120,0)'; x.fillText(word, cx + 256, ty);
-    x.strokeStyle = 'rgb(0,120,0)'; x.lineWidth = 6; x.strokeRect(cx + 28, cy + 28, 456, 200);
-    x.shadowBlur = 0;
-    x.fillStyle = 'rgb(255,0,0)';
-    if (i % 3 === 0) { x.strokeStyle = 'rgb(255,0,0)'; x.lineWidth = 7; x.strokeText(word, cx + 256, ty); } else x.fillText(word, cx + 256, ty);
-    x.strokeStyle = 'rgb(235,0,0)'; x.lineWidth = 5; x.strokeRect(cx + 28, cy + 28, 456, 200);
-    x.restore();
-  });
   const cellAt = (i: number, draw: (w: number, h: number) => void) => {
     x.save(); x.translate((i % COLS) * 512, Math.floor(i / COLS) * 256); x.beginPath(); x.rect(0, 0, 512, 256); x.clip(); draw(512, 256); x.restore();
   };
   x.lineCap = x.lineJoin = 'round';
-  PICTURES.forEach(([shape, word], i) => cellAt(WORDS.length + i, () => {
-    const path = SHAPES[shape];
-    const pass = (style: string, width: number, blur: number) => {
-      x.strokeStyle = x.fillStyle = style; x.lineWidth = width; x.shadowColor = 'rgb(0,255,0)'; x.shadowBlur = blur;
-      x.save(); x.translate(128, 128); x.stroke(new Path2D(path)); x.restore();
-      const px = fit(x, word, (p) => `400 ${p}px ${DISPLAY}`, 220, 170);
-      x.lineWidth = Math.max(3, width * 0.7); x.strokeText(word, 370, 128 + px * 0.06);
-    };
-    pass('rgb(0,130,0)', 14, 30); pass('rgb(255,0,0)', 8, 0);
-  }));
-  NOTES.forEach(([a, b], i) => cellAt(WORDS.length + PICTURES.length + i, () => {
-    x.fillStyle = 'rgb(0,0,120)'; x.fillRect(10, 26, 492, 204);
-    x.shadowColor = 'rgb(0,255,0)'; x.shadowBlur = 16; x.fillStyle = 'rgb(235,0,0)';
-    fit(x, a, (p) => `400 ${p}px ${DISPLAY}`, 450, 118); x.fillText(a, 256, 98);
-    fit(x, b, (p) => `400 ${p}px ${DISPLAY}`, 440, 62); x.fillText(b, 256, 184);
-  }));
+  const tube = (draw: () => void, w = 8) => { for (const [style, width, blur] of [['rgb(0,130,0)', w * 1.8, 30], ['rgb(255,0,0)', w, 0]] as const) { x.strokeStyle = x.fillStyle = style; x.lineWidth = width; x.shadowColor = 'rgb(0,255,0)'; x.shadowBlur = blur; draw(); } };
+  const lineTo = (...p: number[]) => { x.beginPath(); for (let i = 0; i < p.length; i += 2) if (i) x.lineTo(p[i], p[i + 1]); else x.moveTo(p[0], p[1]); x.stroke(); }, ring = (cx: number, cy: number, r: number, a = 0, b = 7) => { x.beginPath(); x.arc(cx, cy, r, a, b); x.stroke(); };
+  const code = (t: string, px: number, py: number, size = 19) => { x.shadowBlur = 0; x.font = `400 ${size}px ${MONO}`; x.fillStyle = 'rgb(150,40,0)'; x.fillText(t, px, py); };
+  const MARK: (() => void)[] = [
+    () => lineTo(40, 128, 472, 128), () => { ring(256, 128, 84); ring(256, 128, 50); }, () => { for (let i = 0; i < 9; i++) lineTo(96 + i * 40, 60, 96 + i * 40, 60 + 30 + ((i * 53) % 100)); }, () => { for (let i = 0; i < 4; i++) lineTo(110 + i * 80, 58, 170 + i * 80, 128, 110 + i * 80, 198); },
+    () => { ring(256, 164, 100, Math.PI, 0); lineTo(120, 188, 392, 188); }, () => { lineTo(60, 96, 452, 96); lineTo(60, 128, 340, 128); lineTo(60, 160, 408, 160); }, () => lineTo(256, 34, 364, 210, 148, 210, 256, 34), () => { x.beginPath(); for (let i = 0; i <= 60; i++) x.lineTo(56 + i * 6.7, 128 + Math.sin(i * .42) * 46); x.stroke(); },
+    () => { for (let i = 0; i < 14; i++) if (i % 5 !== 3) lineTo(52 + i * 30, 128, 68 + i * 30, 128); }, () => { const p: number[] = []; for (let i = 0; i <= 6; i++) p.push(256 + Math.cos(i * 1.0472) * 92, 128 + Math.sin(i * 1.0472) * 92); lineTo(...p); ring(256, 128, 26); }, () => { ring(190, 128, 78); ring(322, 128, 78); }, () => { lineTo(150, 40, 90, 40, 90, 216, 150, 216); lineTo(362, 40, 422, 40, 422, 216, 362, 216); lineTo(236, 128, 276, 128); },
+  ];
+  for (let i = 0; i < MARKS; i++) cellAt(i, () => { tube(MARK[i % MARK.length], i % MARK.length ? 7 : 5); x.textAlign = 'right'; if (i % 4 === 1) code(TAGS[(i >> 2) % TAGS.length], 494, 238); });
+  PICTURES.forEach((shape, i) => cellAt(MARKS + i, () => tube(() => { x.save(); x.translate(256, 128); x.stroke(new Path2D(SHAPES[shape])); x.restore(); })));
+  NOTES.forEach((lines, i) => cellAt(MARKS + PICTURES.length + i, () => { x.fillStyle = 'rgb(0,0,110)'; x.fillRect(40, 62, 432, 132); x.textAlign = 'left'; code(lines[0], 70, 104, 28); code(lines[1], 70, 150, 24); }));
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 8;
   return t;
@@ -100,12 +68,16 @@ const SHAPES: Record<string, string> = {
 // Burnt amber leads, cyan answers, crimson is rare
 const TINTS = [[1, 0.36, 0.08], [1, 0.36, 0.08], [1, 0.55, 0.2], [1, 0.74, 0.44], [0.10, 0.72, 0.86], [0.10, 0.72, 0.86], [0.62, 0.86, 1], [1, 0.10, 0.07]];
 
+// Under the slab it is all jade: mostly green, some lime, some cold cyan
+const JADE = [[0.10, 0.85, 0.34], [0.10, 0.85, 0.34], [0.30, 0.95, 0.42], [0.62, 0.95, 0.16], [0.80, 0.92, 0.22], [0.08, 0.82, 0.72], [0.10, 0.66, 0.90]];
+
 export function makeSigns(city: City): THREE.Mesh {
   const r = rng(404);
   const items: number[][] = [];
   const put = (px: number, py: number, pz: number, rx: number, rz: number, w: number, h: number, vertical: boolean) => {
-    const zone = districtAt(px, pz), tint = zone === 'underground' ? [0.1, 0.8, 0.32] : zone === 'memory' ? TINTS[Math.floor(r() * 4)] : TINTS[Math.floor(r() * TINTS.length)];
-    items.push([px, py, pz, rx, rz, w, h, vertical ? Math.floor(r() * WORDS.length) : Math.floor(r() * CELLS), vertical ? 1 : 0, ...tint, r()]);
+    if (onArt(px, py, pz)) return;
+    const zone = districtAt(px, pz), tint = zone === 'underground' ? JADE[Math.floor(r() * JADE.length)] : zone === 'memory' ? TINTS[Math.floor(r() * 4)] : TINTS[Math.floor(r() * TINTS.length)];
+    items.push([px, py, pz, rx, rz, w, h, vertical ? Math.floor(r() * MARKS) : zone === 'underground' && r() < 0.22 ? FISH : Math.floor(r() * CELLS), vertical ? 1 : 0, ...tint, r()]);
   };
   for (const b of city.boxes) {
     if (!b.solid || b.y0 > 0 || b.y1 < 9) continue;
@@ -116,11 +88,12 @@ export function makeSigns(city: City): THREE.Mesh {
       const i = Math.round(fx / PITCH), j = Math.round(fz / PITCH);
       const inStreet = Math.abs(fx - i * PITCH) > PITCH / 2 - 17 || Math.abs(fz - j * PITCH) > PITCH / 2 - 17 || isOpenBlock(i, j);
       if (!inStreet) continue;
-      const zone = districtAt(fx, fz), many = { boulevard: 4, memory: 2, machine: 1, underground: 1, skyline: 2 }[zone];
+      const zone = districtAt(fx, fz), many = { boulevard: 4, memory: 2, machine: 1, underground: 7, skyline: 2 }[zone], jade = zone === 'underground';
       const n = r() < (zone === 'boulevard' ? 0.12 : 0.5) ? 0 : 1 + Math.floor(r() * many);
       for (let k = 0; k < n; k++) {
-        const s = 3 + r() * r() * 7;
-        const y = Math.min(b.y1 - s, 7.5 + s / 2 + r() * r() * 46);
+        if (r() < (jade ? 0.12 : 0.6)) continue; // an almost silent city: one sign where there could be three
+        const s = 2.2 + r() * r() * 4.6;
+        const y = Math.min(b.y1 - s, 7.5 + s / 2 + r() * r() * (jade ? 74 : 46));
         if (y < 7) continue;
         const off = (r() - 0.5) * (along - s * 2.2);
         if (r() < 0.6) {
@@ -176,18 +149,14 @@ export function posterAtlas(): THREE.CanvasTexture {
   projects.forEach((p, i) => {
     const ox = i * W;
     x.save(); x.beginPath(); x.rect(ox, 0, W, H); x.clip(); x.translate(ox, 0);
-    x.fillStyle = p.color; x.fillRect(0, 0, W, H);
-    // Cut-paper shapes: a sun and hard diagonal bars
-    x.fillStyle = p.ink; x.globalAlpha = 0.95;
-    x.beginPath(); x.arc(W * (0.3 + 0.1 * i), 250, 150, 0, 7); x.fill();
-    x.globalAlpha = 1; x.fillStyle = '#0b0a0c';
-    x.beginPath(); x.moveTo(0, 330 + i * 12); x.lineTo(W, 240 + i * 20); x.lineTo(W, 480); x.lineTo(0, 480); x.fill();
-    for (let k = 0; k < 7; k++) x.fillRect(k * 76 + 8, 210 + ((k * 53 + i * 37) % 90), 46, 200);
-    x.fillStyle = p.color; x.fillRect(0, 470, W, H - 470);
-    x.fillStyle = p.ink; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
-    fit(x, p.name.toUpperCase(), (px) => `400 ${px}px ${DISPLAY}`, W - 48, 215);
-    x.fillText(p.name.toUpperCase(), 24, 655);
-    x.font = `400 50px ${DISPLAY}`; x.fillText(p.stack.slice(0, 3).join(' / ').toUpperCase(), 24, 726);
+    // A dark wall with one breath of the project's colour
+    x.fillStyle = '#07080a'; x.fillRect(0, 0, W, H);
+    const g = x.createRadialGradient(W * (0.3 + 0.1 * i), 300, 10, W * 0.5, 320, 430); g.addColorStop(0, p.color); g.addColorStop(1, 'rgba(7,8,10,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#e8dcc6'; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+    // One figure for each project, drawn with one line
+    x.save(); x.translate(W / 2, 320); x.strokeStyle = 'rgba(240,226,200,.72)'; x.lineWidth = 1.6; const n = 5 + i * 2;
+    x.beginPath(); for (let k = 0; k <= 720; k++) { const a = (k / 720) * Math.PI * 2 * n, R = 178 * Math.cos((n / (n + 2)) * a * .5) ; x.lineTo(Math.cos(a) * R, Math.sin(a) * R); } x.stroke(); for (const R of [184, 192, 224]) { x.beginPath(); x.arc(0, 0, R, 0, 7); x.stroke(); } x.restore();
+    x.font = `400 17px ${MONO}`; x.fillText(`~/projects/${p.id}`, 26, 716); x.fillStyle = 'rgba(232,220,198,.55)'; x.fillText(p.stack.slice(0, 3).join(' ').toLowerCase(), 26, 740);
     x.restore();
   });
   const t = new THREE.CanvasTexture(c);
@@ -202,12 +171,13 @@ export function makeScreens(city: City, map: THREE.Texture): THREE.Mesh {
   const canalFirst = towers.sort((a, b) => Math.abs(a.x) - Math.abs(b.x) || a.z - b.z);
   let n = 0;
   for (const b of canalFirst) {
-    if (n >= 26) break;
+    if (n >= 7) break;
     const canal = Math.abs(b.x) < PITCH * 1.4;
     if (r() < (canal ? 0.35 : 0.8)) continue;
     const south = r() < 0.55;
     const nx = south ? 0 : -Math.sign(b.x), nz = south ? 1 : 0;
     const w = Math.min(south ? b.w : b.d, 34) * 0.82, h = Math.min(w * 1.5, b.y1 - 16);
+    if (onArt(b.x + nx * (b.w / 2 + 1.2), 40, b.z + nz * (b.d / 2 + 1.2), 8)) continue;
     list.push([b.x + nx * (b.w / 2 + 1.2), Math.min(b.y1 - h / 2 - 3, 24 + h / 2 + r() * 14), b.z + nz * (b.d / 2 + 1.2), nz, -nx, h / 1.5, h, n % projects.length, r()]);
     n++;
   }
@@ -242,23 +212,18 @@ export function makeScreens(city: City, map: THREE.Texture): THREE.Mesh {
   return mesh;
 }
 
-/** The name over the canal, on a steel gantry. */
+/** Who lives here: one thin line of terminal across the canal, on a steel gantry. */
 export function makeNameSign(): THREE.Group {
-  const { c, x } = canvas(4096, 1024);
-  x.fillStyle = '#000'; x.fillRect(0, 0, 4096, 1024);
-  x.globalCompositeOperation = 'lighter'; x.textAlign = 'center';
-  const name = profile.name.toUpperCase();
-  const px = fit(x, name, (p) => `400 ${p}px ${DISPLAY}`, 3850, 900);
-  const y = 640 - (680 - px) * 0.3;
-  x.shadowColor = 'rgb(0,255,0)'; x.shadowBlur = 90; x.fillStyle = 'rgb(0,150,0)'; x.fillText(name, 2048, y);
-  x.shadowBlur = 0; x.lineJoin = 'round'; x.strokeStyle = 'rgb(255,0,0)'; x.lineWidth = 15; x.strokeText(name, 2048, y);
-  x.lineWidth = 3; x.fillStyle = 'rgb(70,0,0)'; x.fillText(name, 2048, y);
-  x.font = `400 260px ${DISPLAY}`;
-  x.shadowColor = 'rgb(0,0,255)'; x.shadowBlur = 24; x.fillStyle = 'rgb(0,0,255)'; x.fillText('SOFTWARE ENGINEER', 2048, 935);
+  const { c, x } = canvas(4096, 160);
+  x.fillStyle = '#000'; x.fillRect(0, 0, 4096, 160);
+  x.globalCompositeOperation = 'lighter'; x.textBaseline = 'middle'; x.font = `400 62px ${MONO}`;
+  const parts: [string, string][] = [['$ whoami  ', 'rgb(0,0,255)'], [profile.name.toLowerCase(), 'rgb(255,0,0)'], ['  # software engineer ', 'rgb(0,0,150)'], ['_', 'rgb(255,0,0)']];
+  let left = 2048 - parts.reduce((w, [t]) => w + x.measureText(t).width, 0) / 2;
+  for (const [t, color] of parts) { x.shadowColor = 'rgb(0,90,0)'; x.shadowBlur = 16; x.fillStyle = color; x.fillText(t, left, 82); left += x.measureText(t).width; }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 16;
 
   const g = new THREE.Group();
-  const W = 124, H = 31;
+  const W = 124, H = 4.84;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...shared, tMap: { value: t } },
     vertexShader: `varying vec2 vUv; varying vec3 vWp; void main(){ vUv = uv; vWp = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(vWp,1.); }`,
@@ -276,13 +241,13 @@ export function makeNameSign(): THREE.Group {
     const len = Math.hypot(bx - ax, by - ay);
     bars.push(new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) / 2, (ay + by) / 2, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan2(by - ay, bx - ax)), new THREE.Vector3(len, thick, thick)));
   };
-  for (const z of [-1.2, -4]) {
-    bar(-W / 2, H / 2, W / 2, H / 2, z, 0.8); bar(-W / 2, -H / 2, W / 2, -H / 2, z, 0.8);
+  for (const z of [-1.2, -3]) {
+    bar(-W / 2, H / 2, W / 2, H / 2, z, 0.4); bar(-W / 2, -H / 2, W / 2, -H / 2, z, 0.4);
     for (let i = 0; i < 18; i++) {
       const a = -W / 2 + (i * W) / 18, b = a + W / 18;
-      bar(a, i % 2 ? H / 2 : -H / 2, b, i % 2 ? -H / 2 : H / 2, z);
+      bar(a, i % 2 ? H / 2 : -H / 2, b, i % 2 ? -H / 2 : H / 2, z, 0.16);
     }
-    for (const s of [-1, 1]) bar(s * (W / 2 + 0.5), H / 2 + 4, s * (W / 2 + 0.5), -84, z, 2.2);
+    for (const s of [-1, 1]) bar(s * (W / 2 + 0.5), H / 2 + 2, s * (W / 2 + 0.5), -62, z, 2.2);
   }
   const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, bars.length);
   bars.forEach((m, i) => im.setMatrixAt(i, m));
@@ -292,35 +257,31 @@ export function makeNameSign(): THREE.Group {
   return g;
 }
 
-/** Tall red columns of stacked characters running down the towers. */
+/** Thin lines of light running down the towers, with tiny code beside them. */
 export function makeColumns(city: City): THREE.Mesh {
   const N = 12, CW = 160, CH = 2048;
   const { c, x } = canvas(CW * N, CH);
   x.fillStyle = '#000'; x.fillRect(0, 0, c.width, CH);
   x.globalCompositeOperation = 'lighter'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const lines = ['DHAKA METRO', 'CITY OF RAIN', 'NIGHT MARKET', 'RIVER & CITY', 'MEGHNA JAMUNA', 'START FROM ZERO', 'KAWRAN BAZAR', 'BLUE SKY', 'FUTURE DHAKA', 'BACKTOZERO', 'REMEMBER', '0110100101'];
-  lines.forEach((line, i) => {
-    const chars = [...line].filter((q) => q.trim());
-    const step = Math.min(200, (CH - 60) / chars.length), px = Math.min(150, step * 0.86);
-    chars.forEach((ch, k) => {
-      const font = (p: number) => `400 ${p * 1.15}px ${DISPLAY}`;
-      fit(x, ch, font, 118, px);
-      const cx = i * CW + CW / 2, cy = 40 + step * (k + 0.5);
-      x.save(); x.beginPath(); x.rect(i * CW, 0, CW, CH); x.clip();
-      x.shadowColor = 'rgb(0,255,0)'; x.shadowBlur = 26; x.fillStyle = 'rgb(0,130,0)'; x.fillText(ch, cx, cy);
-      x.shadowBlur = 0; x.fillStyle = 'rgb(255,0,0)'; x.fillText(ch, cx, cy); x.restore();
-    });
-  });
+  const q = rng(15);
+  for (let i = 0; i < N; i++) {
+    // A thin tube of light with a column of tiny figures running beside it
+    x.save(); x.translate(i * CW, 0); x.lineCap = 'round'; x.shadowColor = 'rgb(0,255,0)';
+    for (let y = 30; y < CH - 40;) { const h = 60 + q() * 420, e = Math.min(CH - 30, y + h); for (const [st, w, bl] of [['rgb(0,110,0)', 12, 24], ['rgb(235,0,0)', 5, 0]] as const) { x.strokeStyle = st; x.lineWidth = w; x.shadowBlur = bl; x.beginPath(); x.moveTo(44, y); x.lineTo(44, e); x.stroke(); } y = e + 24 + q() * 150; }
+    x.font = `400 21px ${MONO}`; for (let k = 0; k < 76; k++) for (let n = 0; n < 2; n++) if (q() < .72) { x.fillStyle = `rgb(${50 + Math.floor(q() * 130)},20,0)`; x.fillText(q() < .5 ? '0' : '1', 84 + n * 26, 30 + k * 26); }
+    x.restore();
+  }
   const map = new THREE.CanvasTexture(c); map.anisotropy = 8;
   const r = rng(88), d: number[][] = [];
   for (const b of city.boxes) {
     if (!b.solid || b.y0 > 0 || b.y1 < 46) continue;
     for (const [nx, nz] of [[-Math.sign(b.x), 0], [0, 1]]) {
-      if (r() < 0.72 || districtAt(b.x, b.z) === 'memory') continue;
+      if (r() < 0.9 || districtAt(b.x, b.z) === 'memory') continue;
       const h = Math.min(b.y1 - 8, 30 + r() * 46), w = (h * CW) / CH * 1.25;
       const off = (r() < 0.5 ? -1 : 1) * ((nx ? b.d : b.w) / 2 - w * 0.8);
       const reach = r() < 0.4 ? w / 2 + 0.4 : 0.6, blade = reach > 0.6;
       const px = b.x + nx * (b.w / 2 + reach) + (nx ? 0 : off), pz = b.z + nz * (b.d / 2 + reach) + (nz ? 0 : off);
+      if (onArt(px, 50, pz, 8)) continue;
       d.push([px, b.y1 - h / 2 - 3 - r() * (b.y1 - h - 6) * 0.5, pz, blade ? nx : nz, blade ? nz : -nx, w, h, Math.floor(r() * N), r()]);
     }
   }

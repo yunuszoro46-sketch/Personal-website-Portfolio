@@ -8,19 +8,24 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 ## Where things live
 - `src/data/profile.ts`: every fact shown on the site. Keep it true; nothing is written anywhere else.
 - `src/data/radio.ts`: original radio and place lines. `src/core/places.ts`: where the story places are.
-- `src/core/`: city, districts, roads, flight, `nav.ts` (autopilot), tour, film camera. Deterministic, no Three.js, tested in `tests/`.
-- `src/world/`: one file per thing you see. `atmosphere.ts` has the shared haze and noise.
+- `src/data/journal.ts`: Yunus's own diary lines for the burning Journal tower. Deeply personal: never rewrite or add any.
+- `src/core/`: city, districts, roads, flight, `nav.ts` (autopilot), tour, film camera, `outland.ts` (desert, shore), `doors.ts` (gates), `journey.ts` (black hole trip, 5 legs), `weather.ts` (seasons), `score.ts` (which song where), `synchro.ts` (1:11 clock), `cipher.ts` (cicada hunt). Deterministic, no Three.js, tested in `tests/`.
+- `src/world/`: one file per thing you see. `atmosphere.ts` has the shared haze and noise. `gates.ts` also has the mirror tunnel, which the black hole trip shares.
 - `src/world/cockpit.ts` is the interior's shape, `cabin.ts` draws it (glass, rain, light, motion), `ui/dials.ts` paints its screens. `landmarks.ts` has the story places.
+- `src/world/trip.ts` is loaded only when the car falls in. `tools/bake-fractal.ts` makes `public/fractal*.webp`.
 - `src/game.ts`: ties it together (states, camera, input, HUD). `src/ui/content.ts`: panel and plain-page HTML, also built into `index.html` for people without JavaScript.
-- In development, `window.__game` has `skip(seconds)`, `go(id)`, `open(id)` for quick checks.
+- In development, `window.__game` has `skip(seconds)`, `go(id)`, `open(id)`, `ride(seconds)` for quick checks.
 
 ## Design rules
-- Mood: Blade Runner haze and rain, Cowboy Bebop flat colour cards, a little Matrix code, astronomy. No bounties, no shooting, no real brands or copied film art.
+- Mood: lonely but vibrant, an abstract lucid dream, realistic and never cartoonish. Blade Runner haze, Cowboy Bebop, Matrix code, astronomy. No bounties, no shooting, no real brands or copied film art.
 - The car is black. The black hole is the hero: keep the canal axis clear above it.
 - League Gothic for display, B612 for text. Text contrast at least 4.5:1, touch targets 44px.
 - Light is HDR until the film pass in `post.ts`, the only place with tone mapping.
 
-- Palette: charcoal #17191C, amber #B66D43, cyan #287F91; crimson #9D333A rare, green #4B9B65 only for code. No purple.
+- Palette: charcoal #17191C, amber #B66D43, cyan #287F91; crimson #9D333A rare, green #4B9B65 for code, neon and the guide moth. No purple except the temple sky.
+- No big text in the city, only small terminal lines. Exceptions: clock digits, the chrome figure's question, the Journal tower, the award, the initials on the old screen.
+- Weather and season belong to a place, so rain is not everywhere, and the air blends between places (`airAt`).
+- No map: the city should surprise. The top bar hides until the mouse, a tap or the keyboard reaches it.
 
 ## Gotchas
 - A shader that uses `NOISE` needs the `tNoise` uniform (`glow()` and `...shared` give it).
@@ -36,6 +41,13 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - No Bangla script anywhere, screenshots included (Yunus asked). The language button was painted out of `rokkha.webp`; do it again if that picture is replaced.
 - Codeforces was taken off the site and the GitHub profile (Yunus asked). Do not add it back.
 - Live at https://yunuszoro46-sketch.github.io/Personal-website-Portfolio/ : pushing to `main` deploys it. `public/cover.jpg` is the link preview.
-- The song and the car's engine are the only sounds: Yunus asked for everything else (generated music, rain, city, voices) to go. `*.mp3` is ignored by git, so a replacement song needs `git add -f`. The file is a slowed + reverb edit; the original track would be safer.
+- Sound is one song per place plus the engine, nothing else (`profile.music`, `core/score.ts`). All but "Resonance" are CC BY 4.0: the credit line on the page is a licence condition. "Resonance" is a slowed edit with no free licence. `*.mp3` is ignored by git, so songs need `git add -f`.
+- The gates are a knot of parallel universes (`doors.ts`): an unused gate always leads somewhere unseen, turning straight round leads back, and after all 18 the next one leads home. Each universe deals the sky anew (`world/cosmos.ts`: ten objects, ten places). There is no edge of the world. After moving a gate run `tests/doors.test.ts`.
+- The pink hologram and the white rabbit were removed (Yunus asked). Yunus fears spiders and wants them in the city: keep them off the tour route.
+- One infinite pixel (a wall seen edge-on, under anti-aliasing) once turned the whole screen white through the bloom. `post.ts` drops such pixels; wrap `pow(1. - x, n)` in `max(..., 0.)` in new shaders.
+- The laptop runs browsers on its slow Intel chip by default. Measure there: about 40 to 60 fps. `thrift` mode drops detail first.
+- `src/world/award.ts` is Yunus's first award, the thing they are most proud of: keep it on the wins board and easy to see. At `wins` the autopilot stops further back first (`AWE` seconds), because the car's roof hides it from the reading spot. The college crest was left out of `award.webp` on purpose.
+- The view tilts up to the sky as the car climbs or rests (`skyward` in `game.ts`): without it the new sky was hardly ever seen. Keep big sky lights under white (`plate` in `cosmos.ts` compresses them), or bloom eats their colour.
+- The loading screen is TV static, made by a small script in `index.html` (Yunus asked).
 - Email is left off the site on purpose until Yunus asks for it.
 - An independent `reviewer` pass found seven input and state bugs the browser script missed (focus, held keys, end card, tour replay). Do one after any change to input or tour state.

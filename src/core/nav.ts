@@ -20,7 +20,9 @@ let memo: { city: City; boards: Board[]; key: string; nodes: Node[] } | null = n
 function street(city: City, boards: Board[], goal: V3): Node[] {
   const key = `${goal.x.toFixed(1)},${goal.y.toFixed(1)},${goal.z.toFixed(1)}`;
   if (memo && memo.city === city && memo.boards === boards && memo.key === key) return memo.nodes;
-  const clear = (a: V3, b: V3) => clearPath(city, a, b, 5) && !crossesBoard(boards, a, b);
+  // More room than the car asks for in flight: a line that only just fits from the crossing itself
+  // is lost a few metres to the side, and the car would fly to and fro between two crossings.
+  const clear = (a: V3, b: V3) => clearPath(city, a, b, 8) && !crossesBoard(boards, a, b);
   const nodes: Node[] = [];
   // A high goal also gets a map of the street below: under a roof the only way up is to drive out first
   const levels = goal.y > LOW * 2 ? [goal.y, LOW] : [goal.y];

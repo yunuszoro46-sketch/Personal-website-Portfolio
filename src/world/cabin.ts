@@ -33,10 +33,10 @@ export class Cabin extends Pass {
   private yoke = new THREE.Group(); private stick = new THREE.Group(); private push = 0; private bob = { y: 0, v: 0 };
   /** The street picture shrunk to a handful of pixels: this is the light that falls into the cabin. */
   private city = new THREE.WebGLRenderTarget(32, 18, { type: THREE.HalfFloatType, depthBuffer: false }); private shrink: FullScreenQuad; private charm = new THREE.Group(); private arms: THREE.Group[] = [];
-  private dials: THREE.CanvasTexture; private map: THREE.CanvasTexture; private aux: THREE.CanvasTexture; private blink = 0; private fresh = true;
+  private dials: THREE.CanvasTexture; private signal: THREE.CanvasTexture; private aux: THREE.CanvasTexture; private blink = 0; private fresh = true;
   private feed!: THREE.IUniform; private phase = 0; private swing = { a: 0, v: 0, b: 0, w: 0 }; private sway = new THREE.Vector3(); private turn = 0;
 
-  constructor(dials: HTMLCanvasElement, map: HTMLCanvasElement, aux: HTMLCanvasElement) {
+  constructor(dials: HTMLCanvasElement, signal: HTMLCanvasElement, aux: HTMLCanvasElement) {
     super();
     this.enabled = false; this.needsSwap = true;
     this.glass = new THREE.ShaderMaterial({
@@ -58,7 +58,7 @@ export class Cabin extends Pass {
         vec3 beads(vec2 g, float cell, float seed, float age){
           vec2 q = g / cell, i = floor(q), f = fract(q) - .5; float h = hash2(i + seed), h2 = hash2(i + seed + 19.);
           vec2 o = f - (vec2(h, h2) - .5) * .55; o.x += (vnoise(q * 3. + seed) - .5) * .16;
-          float k = hash2(i + seed + 41.), size = (.09 + .25 * h2 * h2 * h2) * smoothstep(h * .9, h * .9 + .14, age) * step(k, .10 + uRain * .30);
+          float k = hash2(i + seed + 41.), size = (.09 + .25 * h2 * h2 * h2) * smoothstep(h * .9, h * .9 + .14, age) * step(k, .012 + uRain * .38);
           float d = length(o * vec2(1., .86));
           return vec3(o, step(.02, size) * (1. - smoothstep(size * .62, size + .001, d)));
         }
@@ -89,7 +89,7 @@ export class Cabin extends Pass {
           // Film left behind the blade, and faint reflections of the dash in the glass
           col *= mix(1., .93, front * smoothstep(.5, 0., age) * .5) * vec3(.93, .97, .97);
           float low = smoothstep(.30, 0., g.y); col += front * vec3(.011,.0050,.0015) * low * (.5 + .5 * vnoise(g * vec2(26., 5.)));
-          // The marker lamps and the map, seen a second time in the glass; and the headlights coming back off the rain
+          // The marker lamps and the screen, seen a second time in the glass; and the headlights coming back off the rain
           col += front * vec3(.05,.10,.12) * .30 * (exp(-pow((g.x + .65) * 15., 2.)) + .8 * exp(-pow((g.x - .13) * 9., 2.))) * exp(-pow((g.y - .15) * 34., 2.));
           col += front * vec3(.030,.034,.036) * uRain * exp(-pow((g.x + .02) * 2.1, 2.)) * smoothstep(.36, .05, g.y) * (.6 + .8 * vnoise(vec2(g.x * 9., g.y * 14. + uTime * 2.5)));
           col *= 1. - front * .55 * smoothstep(.60, .95, g.y);
@@ -121,7 +121,7 @@ export class Cabin extends Pass {
           } else if(m < 2.5){ base *= .8 + .4 * wear; gloss = 22.; spec = .09; mirror = vec3(.012);
           } else if(m < 3.5){ base = mix(base, base * vec3(.35,.45,.42), smoothstep(.5, .72, wear) * .6); gloss = 46.; spec = 2.2; mirror = base * 1.1;
           } else { gloss = 120.; spec = .5; mirror = vec3(.05); }
-          float fres = pow(1. - max(dot(n, v), 0.), 4.);
+          float fres = pow(max(1. - max(dot(n, v), 0.), 0.), 4.);
           // The street itself: whatever is bright outside falls in through the glass
           float open = smoothstep(-.42, -.18, vP.y), deep = smoothstep(-.52, -.24, vP.y);
           vec3 sky = city(normalize(n + vec3(0., .25, -1.1))) * max(dot(n, normalize(vec3(0., .62, -.78))) * .62 + .38, 0.) + city(vec3(0., .1, -1.)) * .10;
@@ -139,7 +139,7 @@ export class Cabin extends Pass {
           gl_FragColor = vec4(c, 1.);
         }`,
     });
-    this.dials = new THREE.CanvasTexture(dials); this.map = new THREE.CanvasTexture(map); this.aux = new THREE.CanvasTexture(aux);
+    this.dials = new THREE.CanvasTexture(dials); this.signal = new THREE.CanvasTexture(signal); this.aux = new THREE.CanvasTexture(aux);
     this.shrink = new FullScreenQuad(new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: 'uniform sampler2D t; uniform float k; varying vec2 vUv; void main(){ vec3 c = vec3(0.); for(int i=0;i<4;i++) for(int j=0;j<4;j++) c += min(texture2D(t, clamp(vUv + (vec2(float(i), float(j)) - 1.5) * vec2(.016, .028), .002, .998)).rgb, vec3(3.)); gl_FragColor = vec4(c / 16., k); }' }));
     this.build();
@@ -162,7 +162,7 @@ export class Cabin extends Pass {
     const panel = new THREE.Group(); panel.position.set(...PANEL.pos); panel.rotation.set(...PANEL.rot, 'YXZ'); s.add(panel);
     const put = (to: THREE.Object3D, r: { x: number; y: number; z: number; w: number; h: number }, m: THREE.Material) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.h), m); q.position.set(r.x, r.y, r.z); to.add(q); return q; };
     put(panel, CLUSTER, lit(this.dials, .8)); put(panel, STATUS, lit(this.aux, 1.0, [128 / 480, 1])); put(panel, RADIO, lit(this.aux, 1.25, [0, 128 / 480]));
-    put(s, { x: NAV.pos[0], y: NAV.pos[1], z: NAV.pos[2], w: NAV.w, h: NAV.h }, lit(this.map, 1.1)).rotation.set(...NAV.rot, 'YXZ');
+    put(s, { x: NAV.pos[0], y: NAV.pos[1], z: NAV.pos[2], w: NAV.w, h: NAV.h }, lit(this.signal, 1.1)).rotation.set(...NAV.rot, 'YXZ');
     // The mirror is a camera feed: the street you came from, your own tail lights on the wet road
     const mirror = put(s, { x: MIRROR.pos[0], y: MIRROR.pos[1], z: MIRROR.pos[2], w: MIRROR.w, h: MIRROR.h }, new THREE.ShaderMaterial({ uniforms: { ...shared, uDist: { value: 0 }, uSig: this.skin.uniforms.uSig }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `uniform float uTime, uDist, uSig[6]; uniform vec3 uLow, uWarm; varying vec2 vUv; ${NOISE} void main(){ vec2 p = (vUv - vec2(.5, .46)) * vec2(4.7, 1.); vec3 c = uLow * 1.6 + vec3(.004,.007,.009);
@@ -175,15 +175,15 @@ export class Cabin extends Pass {
         c += vec3(.3,.8,.9) * .35 * step(abs(p.y + .30), .012) * step(.94, abs(vUv.x - .5) * 2.) ; gl_FragColor = vec4(c * e.x * e.y, 1.); }` }));
     mirror.rotation.set(...MIRROR.rot, 'YXZ'); this.feed = (mirror.material as THREE.ShaderMaterial).uniforms.uDist;
 
-    // A photograph tucked into the dash, and a paper rabbit on a thread
+    // A photograph tucked into the dash, and a paper moth on a thread
     const snap = new THREE.CanvasTexture(photo()); snap.colorSpace = THREE.SRGBColorSpace;
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.082), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: snap }, uPass: this.skin.uniforms.uPass, uWarm: shared.uWarm }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; p.z += sin(uv.x * 2.4) * .006; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
       fragmentShader: 'uniform sampler2D t; uniform float uPass; uniform vec3 uWarm; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb * (vec3(.11,.085,.065) + uWarm * .5 + vec3(1.,.6,.3) * .32 * exp(-pow((uPass - .42) * 6., 2.))), 1.); }' }));
     pic.position.set(0.31, -0.176, -0.655); pic.rotation.set(-0.24, -0.45, 0.06); s.add(pic);
-    const bunny = new Kit(), tri = (...v: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); bunny.add(g, '#a9a294', LEATHER); };
-    tri(-0.022, -0.115, 0, 0.018, -0.115, 0.008, 0.002, -0.088, 0, 0.018, -0.115, 0.008, 0.024, -0.098, 0, 0.002, -0.088, 0); tri(0.012, -0.1, 0, 0.034, -0.095, 0.004, 0.022, -0.078, 0);
-    tri(0.02, -0.082, 0, 0.026, -0.082, 0.003, 0.012, -0.05, 0.004); tri(0.024, -0.082, 0, 0.03, -0.083, -0.003, 0.026, -0.048, -0.004); tri(-0.022, -0.115, 0, -0.026, -0.103, 0.002, -0.012, -0.104, 0);
-    bunny.box(0.0012, 0.09, 0.0012, 0.008, -0.045, 0, '#5a5148', RUBBER); this.charm.add(new THREE.Mesh(bunny.merge(), this.skin)); this.charm.scale.setScalar(0.8); this.charm.position.set(0.02, 0.238, -0.5); s.add(this.charm);
+    const paper = new Kit(), tri = (...v: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); paper.add(g, '#a9a294', LEATHER); };
+    for (const k of [-1, 1]) { const x = 0.008; tri(x, -0.092, 0, x + k * 0.036, -0.074, 0.012, x + k * 0.03, -0.098, 0.01); tri(x, -0.096, 0, x + k * 0.03, -0.099, 0.01, x + k * 0.016, -0.121, 0.006); tri(x, -0.09, 0, x + k * 0.007, -0.078, 0.002, x + k * 0.005, -0.09, 0.001); }
+    paper.box(0.004, 0.024, 0.004, 0.008, -0.1, 0, '#8d8678', LEATHER);
+    paper.box(0.0012, 0.09, 0.0012, 0.008, -0.045, 0, '#5a5148', RUBBER); this.charm.add(new THREE.Mesh(paper.merge(), this.skin)); this.charm.scale.setScalar(0.8); this.charm.position.set(0.02, 0.238, -0.5); s.add(this.charm);
 
     // Wipers lie on the glass
     const pane = new THREE.Group(); pane.position.copy(SILL); pane.rotation.x = LEAN; s.add(pane);
@@ -194,7 +194,8 @@ export class Cabin extends Pass {
 
   update(dt: number, s: CabinState) {
     const g = this.glass.uniforms, k = this.skin.uniforms, sp = clamp(Math.abs(s.speed) / 100, 0, 1);
-    this.phase = (this.phase + dt / (s.rain < 0.5 ? 4.6 : 2.7 - sp * 0.7)) % 1;
+    // Dry: the wipers finish their stroke and rest
+    if (s.rain > 0.06 || this.phase < 0.36) this.phase = (this.phase + dt / (s.rain < 0.5 ? 4.6 : 2.7 - sp * 0.7)) % 1;
     const sweep = this.phase < 0.36 ? SWEEP * (0.5 - 0.5 * Math.cos((this.phase / 0.36) * Math.PI * 2)) : 0;
     this.arms.forEach((a) => (a.rotation.z = -(0.12 + sweep)));
     g.uPhase.value = this.phase; g.uRain.value = s.rain; g.uWind.value = sp > 0.3 ? 1 : 0; g.uSlide.value += dt * (sp * 5 - 0.22);
@@ -212,7 +213,7 @@ export class Cabin extends Pass {
     c.updateProjectionMatrix(); c.updateMatrixWorld(); (this.mask.material as THREE.ShaderMaterial).uniforms.uM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
   }
   /** Call after the canvases were redrawn. */
-  refresh(aux: boolean) { this.dials.needsUpdate = true; this.map.needsUpdate = true; if (aux) this.aux.needsUpdate = true; }
+  refresh(aux: boolean) { this.dials.needsUpdate = true; this.signal.needsUpdate = true; if (aux) this.aux.needsUpdate = true; }
 
   render(renderer: THREE.WebGLRenderer, write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget) {
     const c = this.camera, g = this.glass.uniforms; c.updateProjectionMatrix(); c.updateMatrixWorld();

@@ -73,7 +73,7 @@ export function makeBlackHole(renderer: THREE.WebGLRenderer, width: number): THR
         // Doppler beaming: the side turning toward us is brighter and hotter
         float beta = .62 / sqrt(r - 1.), g = sqrt(1. - 1. / r) / (1. - beta * -x.x / r * .98);
         float heat = pow(3.2 / r, 1.1) * g;
-        vec3 c = mix(vec3(1.,.20,.035), vec3(1.,.52,.16), smoothstep(.25, .75, heat)); c = mix(c, vec3(1.,.86,.66), smoothstep(.75, 1.45, heat));
+        vec3 c = mix(vec3(.03,.42,.11), vec3(.20,1.,.34), smoothstep(.22, .72, heat)); c = mix(c, vec3(.88,1.,.78), smoothstep(.72, 1.4, heat));
         return c * body * (.10 + 1.5 * n) * pow(g, 3.) * pow(3.4 / r, 1.25) * 1.55;
       }
       void main(){
@@ -81,10 +81,13 @@ export function makeBlackHole(renderer: THREE.WebGLRenderer, width: number): THR
         vec3 c = disc(h.xy) + disc(h.zw) * .75;
         // Photon ring: rays that skim 1.5 radii wrap around before escaping
         float ring = exp(-abs(s.y - 1.56) * 22.) * (1. - s.x);
-        c += vec3(1.,.66,.36) * ring * .7;
+        c += vec3(.62,1.,.58) * ring * .8;
+        // One orange star passes behind the edge, and its small bent twin shows on the other side
+        vec2 k = (vUv * 2. - 1.) * vec2(.80, .50), st = k - vec2(-.062, .094), tw = k - vec2(.050, -.104); float b = length(st), w = length(tw);
+        c += (vec3(1.,.80,.56) * exp(-b * 150.) * 7. + vec3(1.,.36,.10) * (exp(-b * 26.) * .55 + exp(-abs(st.y + st.x * .45) * 210.) * exp(-abs(st.x) * 9.) * .30)) + vec3(.62,1.,.66) * (exp(-w * 210.) * 5. + exp(-w * 44.) * .32);
         vec2 e = abs(vUv * 2. - 1.); float edge = smoothstep(1., .72, e.x) * smoothstep(1., .72, e.y);
         float l = length((vUv * 2. - 1.) * vec2(1., .8));
-        c += vec3(.55,.17,.04) * exp(-l * 4.2) * .22 * (1. - s.x);
+        c += vec3(.06,.42,.14) * exp(-l * 4.2) * .24 * (1. - s.x);
         float smog = smoothstep(.02, .30, vY);
         gl_FragColor = vec4(c * edge * mix(.25, 1., smog), max(s.x * .97, clamp(dot(c, vec3(.4)), 0., 1.)) * edge * mix(.4, 1., smog));
       }`,

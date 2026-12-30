@@ -3,18 +3,18 @@ import { BOARD_H, BOARD_W, type Board } from '../core/tour';
 import { profile, projects, stops } from '../data/profile';
 import { HAZE, NOISE, glow, hazy, shared } from './atmosphere';
 import { FACES, installation } from './installations';
-import { DISPLAY } from './signs';
 
 const W = 1600, H = 1000;
-const BODY = '"B612"', MONO = '"B612 Mono"';
+const MONO = '"B612 Mono"';
 type Ctx = CanvasRenderingContext2D;
 
-function big(x: Ctx, text: string, left: number, base: number, maxW: number, maxPx: number, color: string): number {
-  x.font = `400 ${maxPx}px ${DISPLAY}`;
-  const px = Math.min(maxPx, (maxPx * maxW) / x.measureText(text).width);
-  x.font = `400 ${px}px ${DISPLAY}`; x.fillStyle = color; x.fillText(text, left, base);
-  return px;
+/** What a board says, as a few small lines of terminal: `$` asks, `>` answers, `#` is an aside. */
+function term(x: Ctx, lines: string[], left: number, top: number, size = 34, maxW = 1300) {
+  x.font = `400 ${size}px ${MONO}`; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; let y = top;
+  for (const l of lines) { x.fillStyle = l[0] === '$' ? '#86d79a' : l[0] === '#' ? '#a39a8a' : l[0] === '>' ? '#f0b06a' : '#f4ead6'; y = l ? wrap(x, l, left, y, maxW, size * 1.42) + size * 0.12 : y + size * 0.6; }
 }
+/** Stars, always the same ones for the same board. */
+function stars(x: Ctx, seed: number, n: number, w = W, h = H) { let k = seed; const r = () => (k = (k * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { x.fillStyle = `rgba(255,${225 + Math.floor(r() * 30)},${190 + Math.floor(r() * 60)},${0.15 + r() * 0.7})`; const s = 1 + r() * r() * 3.4; x.fillRect(r() * w, r() * h, s, s); } }
 
 function wrap(x: Ctx, text: string, left: number, top: number, maxW: number, line: number): number {
   let row = '';
@@ -31,78 +31,58 @@ const load = (src: string) => new Promise<HTMLImageElement | null>((ok) => {
   i.src = import.meta.env.BASE_URL + src;
 });
 
-/** Skyline cut from black paper, used as the shared graphic motif. */
-function skyline(x: Ctx, base: number, seed: number, color: string, tall = 1) {
-  x.fillStyle = color;
-  let px = 0, k = seed;
-  while (px < W) {
-    k = (k * 73 + 41) % 997;
-    const w = 34 + (k % 80), h = 50 + ((k * 7) % 250) * tall * (0.4 + 0.6 * Math.abs(Math.sin(px * 0.004 + seed)));
-    x.fillRect(px, base - h, w, h + 4);
-    if (k % 3 === 0) x.fillRect(px + w / 2 - 2, base - h - 60, 4, 62);
-    px += w + (k % 5 === 0 ? 14 : 0);
+/** A band of dark air with shafts of light falling through it, behind the pictures. */
+function air(x: Ctx, base: number, seed: number, from: string, to: string) {
+  const g = x.createLinearGradient(0, 0, 0, base); g.addColorStop(0, from); g.addColorStop(1, to); x.fillStyle = g; x.fillRect(0, 0, W, base);
+  let k = seed;
+  x.save(); x.beginPath(); x.rect(0, 0, W, base); x.clip(); x.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++) {
+    k = (k * 73 + 41) % 997; const at = (k / 997) * W, w = 40 + (k % 170), s = x.createLinearGradient(at - w, 0, at + w, 0), a = 0.03 + (k % 7) * 0.012;
+    s.addColorStop(0, 'rgba(255,235,205,0)'); s.addColorStop(0.5, `rgba(255,235,205,${a})`); s.addColorStop(1, 'rgba(255,235,205,0)'); x.fillStyle = s; x.fillRect(at - w, 0, w * 2, base);
   }
+  x.restore();
 }
 
 function paint(x: Ctx, id: string, shots: Map<string, HTMLImageElement | null>) {
   const stop = stops.find((s) => s.id === id)!;
   x.fillStyle = stop.color; x.fillRect(0, 0, W, H);
   x.textAlign = 'left'; x.textBaseline = 'alphabetic';
-  const p = projects.find((q) => q.id === id);
+  const p = projects.find((q) => q.id === id), dark = '#0b0a0c';
   if (p) {
-    const dark = '#0b0a0c';
-    skyline(x, 400, id.length * 31, dark); x.fillRect(0, 396, W, 40);
-    x.fillStyle = stop.color; x.fillRect(0, 430, W, 600);
-    const img = shots.get(id);
-    x.fillStyle = dark; x.fillRect(812, 72, 740, 492);
-    if (img) x.drawImage(img, 0, 0, img.width, img.height, 826, 86, 712, 445);
-    x.font = `400 24px ${MONO}`; x.fillStyle = '#f4ead6'; x.fillText(p.links[0].url.replace(/^https:\/\/|\/$/g, '').slice(0, 46), 828, 555);
-    big(x, p.name.toUpperCase(), 60, 690, 700, 400, stop.ink);
-    x.fillStyle = stop.ink; x.font = `400 47px ${BODY}`;
-    const end = wrap(x, p.tagline, 64, 772, 1080, 60);
-    if (p.result) {
-      x.font = `400 60px ${DISPLAY}`;
-      const w = x.measureText(p.result.toUpperCase()).width;
-      x.fillStyle = dark; x.fillRect(64, end - 32, w + 44, 82); x.fillStyle = '#f4ead6'; x.fillText(p.result.toUpperCase(), 86, end + 30);
-    }
-    x.fillStyle = stop.ink; x.font = `400 56px ${DISPLAY}`; x.textAlign = 'right';
-    p.stack.slice(0, 5).forEach((s, i) => x.fillText(s.toUpperCase(), 1548, 648 + i * 66));
+    // The work itself fills the board; the words stay at the foot of it
+    air(x, H, id.length * 31, dark, stop.color); const img = shots.get(id);
+    if (img) { const k = Math.max(W / img.width, 800 / img.height); x.drawImage(img, 0, 0, W / k, 800 / k, 0, 0, W, 800); }
+    x.fillStyle = `rgba(11,10,12,${id === 'rokkha' ? .48 : .2})`; x.fillRect(0, 0, W, 800); // Rokkha's page is white and would glare at night
+    const g = x.createLinearGradient(0, 560, 0, 790); g.addColorStop(0, 'rgba(11,10,12,0)'); g.addColorStop(1, dark); x.fillStyle = g; x.fillRect(0, 560, W, 230); x.fillStyle = dark; x.fillRect(0, 788, W, 212);
+    term(x, [`$ open ~/projects/${id}`, p.tagline, ...(p.result ? [`> ${p.result.toLowerCase()}`] : [])], 60, 806, 34, 1470);
     return;
   }
+  x.fillStyle = '#0a0b0e'; x.fillRect(0, 0, W, H);
   if (id === 'about') {
-    x.fillStyle = '#d8331f'; x.beginPath(); x.arc(890, 330, 235, 0, 7); x.fill();
-    skyline(x, 700, 17, '#15110f', 0.4); x.fillStyle = '#15110f'; x.fillRect(0, 696, W, 304);
-    const me = shots.get('about');
-    if (me) x.drawImage(me, 110, 50, 870, 870, 900, 0, 700, 700); else { x.fillStyle = '#15110f'; x.fillRect(900, 0, 700, 700); }
-    big(x, 'YUNUS', 60, 330, 720, 380, stop.ink); big(x, 'BEEN HASHEM', 60, 530, 620, 230, stop.ink);
-    x.fillStyle = '#e9dcc0'; x.font = `400 50px ${BODY}`;
-    x.fillText(profile.role, 64, 792); x.fillText(profile.school, 64, 862);
-    x.fillStyle = '#f0a01e'; x.fillText('Dhaka, Bangladesh', 64, 932);
+    stars(x, 28, 260); const me = shots.get('about'); if (me) x.drawImage(me, 110, 50, 870, 870, 720, 0, 880, 880);
+    const g = x.createLinearGradient(700, 0, 1010, 0); g.addColorStop(0, '#0a0b0e'); g.addColorStop(1, 'rgba(10,11,14,0)'); x.fillStyle = g; x.fillRect(700, 0, 320, H); const f = x.createLinearGradient(0, 640, 0, 880); f.addColorStop(0, 'rgba(10,11,14,0)'); f.addColorStop(1, '#0a0b0e'); x.fillStyle = f; x.fillRect(0, 640, W, 360);
+    x.strokeStyle = 'rgba(217,154,74,.45)'; x.lineWidth = 2; for (const R of [90, 150, 236, 330]) { x.beginPath(); x.arc(360, 360, R, 0, 7); x.stroke(); } x.fillStyle = '#f0b06a'; for (const [R, a, r] of [[0, 0, 26], [90, 1, 6], [150, 3.9, 10], [236, 5.4, 15], [330, 2.2, 9]]) { x.beginPath(); x.arc(360 + Math.cos(a) * R, 360 + Math.sin(a) * R, r, 0, 7); x.fill(); }
+    term(x, ['$ whoami', profile.name, profile.role, `# ${profile.school}. Dhaka, Bangladesh`], 60, 770);
   } else if (id === 'skills') {
-    const cols = ['#e2492b', '#f0a01e', '#35b7a8', '#7fa7d9', '#e9dcc0'];
+    // Every skill is a star; the ones learned together make a constellation
+    stars(x, 91, 420); const tint = ['#f0a070', '#e8b45c', '#7fc4c9', '#a9bfe0', '#e2d3ac'];
     profile.skills.forEach((g, i) => {
-      const left = i * 320;
-      x.fillStyle = cols[i]; x.fillRect(left, 0, 306, H);
-      x.save(); x.translate(left + 268, H - 34); x.rotate(-Math.PI / 2); big(x, g.group.toUpperCase(), 0, 0, 640, 300, 'rgba(10,9,11,.16)'); x.restore();
-      x.fillStyle = '#0b0a0c'; x.font = `400 78px ${DISPLAY}`; x.fillText(g.group.toUpperCase(), left + 24, 104); x.fillRect(left + 24, 128, 258, 8);
-      g.items.forEach((s, k) => big(x, s.replace(' APIs', '').replace(' API', ''), left + 24, 226 + k * 92, 260, 66, '#0b0a0c'));
+      const cx = 170 + i * 300, cy = i % 2 ? 560 : 300, pts = g.items.map((_, k) => [cx - 40 + (k % 2 ? 1 : -1) * (26 + ((k * 61 + i * 37) % 34)), cy + (k - (g.items.length - 1) / 2) * 80 + ((k * 29 + i * 17) % 22)]);
+      x.strokeStyle = tint[i]; x.globalAlpha = 0.5; x.lineWidth = 2; x.beginPath(); pts.forEach((q, k) => (k ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); x.globalAlpha = 1; x.font = `400 24px ${MONO}`; x.textAlign = 'left';
+      pts.forEach((q, k) => { x.fillStyle = tint[i]; x.shadowColor = tint[i]; x.shadowBlur = 22; x.beginPath(); x.arc(q[0], q[1], 7 + (k % 3) * 3, 0, 7); x.fill(); x.shadowBlur = 0; x.fillStyle = '#e9e0cf'; x.fillText(g.items[k].replace(' APIs', '').replace(' API', ''), q[0] + 24, q[1] + 8); });
+      x.fillStyle = tint[i]; x.fillText(`${g.group.toLowerCase()}/`, cx - 60, cy + (i % 2 ? 270 : -232));
     });
+    term(x, ['$ ls ~/skills', '# each one is a star, the lines join what works together'], 60, 924, 30);
   } else if (id === 'wins') {
-    x.fillStyle = '#0b0a0c'; x.beginPath(); x.moveTo(0, 560); x.lineTo(W, 380); x.lineTo(W, H); x.lineTo(0, H); x.fill();
-    big(x, '2×', 50, 470, 460, 520, stop.ink); big(x, 'HACKATHON', 540, 250, 1000, 250, stop.ink); big(x, 'CHAMPION', 540, 450, 700, 230, stop.ink);
-    profile.awards.forEach((a, i) => {
-      const y = 680 + i * 110;
-      x.fillStyle = '#f0a01e'; x.font = `400 66px ${DISPLAY}`; x.fillText(a.place.toUpperCase(), 64, y);
-      x.fillStyle = '#f4ead6'; x.font = `400 40px ${BODY}`; x.fillText(a.event, 330, y - 4);
-    });
+    const g = x.createRadialGradient(W / 2, 470, 60, W / 2, 470, 900); g.addColorStop(0, '#c8662c'); g.addColorStop(0.35, '#5c1d18'); g.addColorStop(1, '#0b0a0c'); x.fillStyle = g; x.fillRect(0, 0, W, H); stars(x, 5, 240, W, 420);
+    // Two suns, one for each time it came first
+    for (const [cx, cy, R] of [[690, 400, 190], [940, 330, 130]]) { const s = x.createLinearGradient(0, cy - R, 0, cy + R); s.addColorStop(0, '#ffe1a8'); s.addColorStop(1, '#d8562a'); x.fillStyle = s; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill(); }
+    x.fillStyle = '#0b0a0c'; x.beginPath(); x.moveTo(0, 640); for (let i = 0; i <= 32; i++) x.lineTo(i * 50, 600 - ((i * 73) % 90) - (i > 13 && i < 19 ? 40 : 0)); x.lineTo(W, H); x.lineTo(0, H); x.fill();
+    term(x, ['$ grep champion life.log', ...profile.awards.map((a) => `> ${a.place.toLowerCase()}  ${a.event}`)], 60, 730);
   } else {
-    x.fillStyle = '#0b0a0c'; x.fillRect(0, 610, W, 390);
-    x.fillStyle = '#d8331f'; for (let i = 0; i < 9; i++) { x.save(); x.translate(1330, 610); x.rotate(-Math.PI * (0.08 + i * 0.105)); x.fillRect(150, -20, 560, 40); x.restore(); }
-    x.fillStyle = '#0b0a0c'; x.beginPath(); x.arc(1330, 610, 130, Math.PI, 0); x.fill();
-    big(x, "LET'S BUILD", 60, 300, 1000, 310, stop.ink); big(x, 'SOMETHING', 60, 560, 900, 270, stop.ink);
-    x.fillStyle = '#f0a01e'; x.font = `400 74px ${DISPLAY}`; x.fillText('OPEN TO INTERNSHIPS AND HACKATHON TEAMS', 64, 726);
-    x.fillStyle = '#f4ead6'; x.font = `400 38px ${MONO}`;
-    x.fillText('linkedin.com/in/yunus-been-hashem-7632b3444', 64, 830); x.fillText('github.com/yunuszoro46-sketch', 64, 904);
+    stars(x, 77, 300, W, 600); const low = x.createRadialGradient(1080, 640, 10, 1080, 640, 760); low.addColorStop(0, '#f3d3a0'); low.addColorStop(0.2, '#d99a4a'); low.addColorStop(1, 'rgba(184,122,48,0)'); x.fillStyle = low; x.fillRect(0, 0, W, 640); x.fillStyle = dark; x.fillRect(0, 640, W, 360);
+    x.strokeStyle = 'rgba(243,211,160,.5)'; x.lineWidth = 2; for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(1080 - 260 + i * 34, 664 + i * 16); x.lineTo(1080 + 260 - i * 34, 664 + i * 16); x.stroke(); } x.fillStyle = dark; x.fillRect(1076, 566, 9, 74); x.beginPath(); x.arc(1080, 556, 11, 0, 7); x.fill();
+    term(x, ['$ ping yunus', 'open to internships and hackathon teams', '> linkedin.com/in/yunus-been-hashem-7632b3444', '> github.com/yunuszoro46-sketch'], 60, 780);
   }
 }
 

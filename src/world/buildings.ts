@@ -3,7 +3,7 @@ import { rng } from '../core/math';
 import type { Box, City } from '../core/city';
 import { CODE, HAZE, NOISE, shared } from './atmosphere';
 
-/** Scenery outside the playable city: far skyline and the twin stepped pyramids to the north. */
+/** Scenery outside the playable city: the far skyline, open where the desert and the coast begin. */
 function backdrop(): Box[] {
   const r = rng(77), out: Box[] = [];
   for (let k = 0; k < 520; k++) {
@@ -11,17 +11,11 @@ function backdrop(): Box[] {
     const x = Math.sin(a) * rad, z = Math.cos(a) * rad;
     if (Math.abs(x) < 330 && z < 0) continue;
     if (Math.abs(x) < 90) continue;
+    if (x > 700 && z > -420 && z < 860) continue; // the desert
+    if (z > 700 && x > -760 && x < 560) continue; // the coast
     const w = 40 + r() * 70, h = 70 + r() * r() * 420, style = r() < 0.4 ? 4 : r() < 0.5 ? 2 : 0;
     out.push({ x, z, w, d: 40 + r() * 70, y0: 0, y1: h * 0.7, seed: r(), style, solid: false });
     out.push({ x, z, w: w * 0.6, d: w * 0.6, y0: h * 0.7, y1: h, seed: r(), style, solid: false });
-  }
-  for (const [px, pz, s] of [[-190, -1080, 1], [215, -1230, 1.18]]) {
-    const steps = 18;
-    for (let i = 0; i < steps; i++) {
-      const t = i / steps, w = (330 * (1 - t * 0.8)) * s;
-      out.push({ x: px, z: pz, w, d: w, y0: t * 300 * s, y1: (t + 1 / steps) * 300 * s, seed: 0.3 + i * 0.013, style: 3, solid: false });
-    }
-    for (const sx of [-1, 1]) out.push({ x: px + sx * 120 * s, z: pz + 150 * s, w: 26 * s, d: 40 * s, y0: 0, y1: 250 * s, seed: 0.4, style: 3, solid: false });
   }
   return out;
 }
@@ -59,13 +53,14 @@ function facade(): THREE.ShaderMaterial {
     uniforms: { ...shared },
     vertexShader: /* glsl */ `
       attribute vec3 iPos, iSize; attribute vec4 iData;
-      varying vec3 vWp, vN, vL, vS; varying vec4 vD;
+      /* centroid: without it a wall seen edge-on reads past its own border and returns infinity */
+      centroid varying vec3 vWp, vL; varying vec3 vN, vS; varying vec4 vD;
       void main(){
         vL = position * iSize; vS = iSize; vWp = iPos + vL; vN = normal; vD = iData;
         gl_Position = projectionMatrix * viewMatrix * vec4(vWp, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vWp, vN, vL, vS; varying vec4 vD;
+      centroid varying vec3 vWp, vL; varying vec3 vN, vS; varying vec4 vD;
       uniform float uTime;
       ${NOISE}${HAZE}${CODE}
       /* Mostly warm rooms, some daylight tubes, a rare cyan. */
@@ -89,7 +84,7 @@ function facade(): THREE.ShaderMaterial {
         // Concrete: grime, streaks
         float g = vnoise(vec2(u + seed*90., v) * .16) * .6 + vnoise(vec2(u + seed*70., v) * .61) * .4;
         float streak = vnoise(vec2((u + seed*40.) * 1.3, v * .05));
-        vec3 wall = mix(vec3(.010,.012,.015), vec3(.040,.040,.041), g * .7 + streak * .3);
+        vec3 wall = mix(vec3(.007,.0085,.011), vec3(.028,.029,.031), g * .7 + streak * .3);
         if(style > .5 && style < 1.5) wall *= .5;
         if(zone.x > .5 && style < .5) wall *= mix(vec3(1.3,.95,.72), vec3(.9,1.,1.05), step(.6, fract(seed * 19.)));
         vec3 col = wall * (.06 + 2.4 * hazeColor(vec3(n.x, .12, n.z)));
@@ -107,7 +102,7 @@ function facade(): THREE.ShaderMaterial {
         if(roof){
           float pud = smoothstep(.5,.62, fbm(vWp.xz * .13));
           vec3 R = reflect(V, vec3(0,1,0));
-          col = wall * .10 + hazeColor(R) * mix(.04, .5, pud) * (.3 + .7 * pow(1. - abs(V.y), 3.));
+          col = wall * .10 + hazeColor(R) * mix(.04, .5, pud) * (.3 + .7 * pow(max(1. - abs(V.y), 0.), 3.));
         } else if(shop){
           // Shopfronts: a lit fascia, glass with a room behind it, or a shutter
           float bays = max(1., floor(halfW * 2. / 7.)), bw = halfW * 2. / bays;
@@ -140,23 +135,23 @@ function facade(): THREE.ShaderMaterial {
               if(kind > .86) inside = mix(inside, lc * .5 * (.5 + .5 * step(.5, fract(v * 4.))), .8);
             } else inside = wall * (.15 + .5 * step(.4, fract(v * 3.2))) * (.4 + spill * .5);
             vec3 R = reflect(V, n);
-            inside += hazeColor(R) * pow(1. - abs(dot(V, n)), 4.) * .5;
+            inside += hazeColor(R) * pow(max(1. - abs(dot(V, n)), 0.), 4.) * .5;
             col = mix(col, inside * smoothstep(420., 60., dist) + lc * lit * .22 * smoothstep(60., 420., dist), win);
           }
         } else if(style > 4.5){
-          col = AMBER * 1.3 * (zone.z > .5 ? .1 : 1.);
+          col = AMBER * .5 * (zone.z > .5 ? .1 : 1.);
         } else if(style > 3.5){
           // Monolith: cast panels, deep joints, a slot of light here and there
           vec2 p = vec2(u + halfW, v) / vec2(9., 12.), id = floor(p), f = abs(fract(p) - .5);
           float joint = smoothstep(.485, .497, max(f.x, f.y)) * (1. - smoothstep(.02, .10, max(fwidth(p.x), fwidth(p.y))));
           col *= 1. - .75 * joint;
           col *= .8 + .35 * hash2(id + seed * 77.);
-          float slot = step(.90, hash2(vec2(id.x * 3. + face, seed * 50.))) * step(.12, fract(v / 12.));
+          float slot = step(.965, hash2(vec2(id.x * 3. + face, seed * 50.))) * step(.12, fract(v / 12.));
           float sx = abs(fract(p.x) - .5) * 9., sw = fwidth(u) * .7;
           float s = smoothstep(.34 + sw, .34 - min(sw, .3), sx) * slot * step(hash2(vec2(id.y, id.x * 7. + seed)), .72);
-          col += lamp(fract(seed * 13.) * .8) * s * 1.1;
-          float ledge = step(.965, hash2(vec2(id.y, seed * 61.))) * smoothstep(.6, .4, abs(fract(p.y) * 12. - .8));
-          col += lamp(fract(seed * 31.) * .8) * ledge * .5;
+          col += lamp(fract(seed * 13.) * .8) * s * .55;
+          float ledge = step(.988, hash2(vec2(id.y, seed * 61.))) * smoothstep(.6, .4, abs(fract(p.y) * 12. - .8));
+          col += lamp(fract(seed * 31.) * .8) * ledge * .22;
         } else if(style < .5 || style > 1.5){
           // Windows: punched, ribbon, narrow or wide, by building
           float type = fract(seed * 43.);
@@ -166,21 +161,22 @@ function facade(): THREE.ShaderMaterial {
           vec2 id = floor(p), f = fract(p);
           vec2 fw = fwidth(p);
           float lod = smoothstep(.22, .85, max(fw.x, fw.y));
-          vec2 lo = glassy ? vec2(.03,.30) : type < .3 ? vec2(.04,.44) : type < .6 ? vec2(.24,.20) : vec2(.18,.26);
-          vec2 hi = glassy ? vec2(.97,.86) : type < .3 ? vec2(.96,.72) : type < .6 ? vec2(.76,.86) : vec2(.82,.80);
+          vec2 lo = glassy ? vec2(.10,.36) : type < .3 ? vec2(.16,.46) : type < .6 ? vec2(.30,.30) : vec2(.28,.32);
+          vec2 hi = glassy ? vec2(.90,.78) : type < .3 ? vec2(.84,.70) : type < .6 ? vec2(.70,.74) : vec2(.72,.70);
           vec2 aa = fw * .7 + .004;
           vec2 e = smoothstep(lo - aa, lo + aa, f) * (1. - smoothstep(hi - aa, hi + aa, f));
           float win = e.x * e.y;
           float h = hash2(id + seed * 731. + face);
           float bandy = hash2(vec2(id.y, seed * 91. + face));
           // Lights gather on a few floors and leave the rest of the tower dark
-          float busy = pyr ? .5 : mix(.012, .34, pow(vnoise(vec2(id.x*.13, id.y*.22) + seed*50.), 3.)) + step(.955, bandy) * (glassy ? .7 : .4);
-          busy *= 1. - .75 * zone.z - .55 * zone.y;
+          float busy = pyr ? .34 : mix(.008, .20, pow(vnoise(vec2(id.x*.13, id.y*.22) + seed*50.), 3.)) + step(.955, bandy) * (glassy ? .34 : .20);
+          busy *= 1. - .3 * zone.z - .55 * zone.y;
           float on = step(h, busy);
           float hh = hash2(id * 1.7 + seed * 37.);
           vec3 lc = pyr ? mix(vec3(1.,.44,.12), vec3(1.,.68,.34), hh) : lamp(glassy ? .74 + .22 * fract(seed*13.) * step(.4, type) - .5 * step(type, .4) : hh * (zone.x > .5 ? .74 : .86) + .08 * seed);
+          if(zone.z > .5) lc = mix(hh < .5 ? vec3(.22,1.,.42) : hh < .8 ? vec3(.7,1.,.3) : vec3(.2,.9,.9), lc, .12);
           float flick = hh > .988 ? step(.3, hash1(floor(uTime * 9.) + hh * 100.)) : 1.;
-          float power = (.22 + 1.5 * pow(hash2(id + 9.1 + seed), 2.)) * flick;
+          float power = (.16 + 1.25 * pow(hash2(id + 9.1 + seed), 2.)) * flick;
           vec3 room = lc * power * .42;
           if(dist < 170. && win > .01 && on > .5){
             // Rooms with real depth: trace the view ray into a box behind the glass
@@ -204,7 +200,7 @@ function facade(): THREE.ShaderMaterial {
             room = mix(deep, room, smoothstep(100., 170., dist));
           }
           vec3 R = reflect(V, n);
-          float fres = pow(1. - abs(dot(V, n)), 4.);
+          float fres = pow(max(1. - abs(dot(V, n)), 0.), 4.);
           vec3 glass = vec3(.0015,.0028,.004) + hazeColor(R) * (.06 + .75 * fres);
           vec3 near_ = mix(col, mix(glass, room + glass * .4, on), win);
           // Far away the grid would shimmer, so blend to its average brightness
@@ -216,7 +212,7 @@ function facade(): THREE.ShaderMaterial {
             col = mix(col, wall * (.6 + spill * exp(-v / 20.)) * (.5 + .5 * step(.4, fract(f.y * 30.))), ac * (1. - lod));
           }
           // One vertical line of light on a few towers
-          if(!pyr && !round_ && fract(seed * 17.) > .90) col += lamp(.75 + fract(seed*29.)*.25) * smoothstep(.34, .20, abs(halfW - abs(u) - .5)) * mix(.12, .8, smoothstep(30., 170., dist)) * (1. - zone.z);
+          if(!pyr && !round_ && fract(seed * 17.) > .965) col += lamp(.75 + fract(seed*29.)*.25) * smoothstep(.34, .20, abs(halfW - abs(u) - .5)) * mix(.12, .8, smoothstep(30., 170., dist)) * (1. - zone.z);
         } else if(vS.x < 1. && vS.y > 8.){
           float top = smoothstep(1.1, .4, vS.y*.5 - vL.y);
           col += vec3(1.,.05,.03) * top * 9. * step(.5, fract(uTime * .55 + seed * 5.));
@@ -225,11 +221,20 @@ function facade(): THREE.ShaderMaterial {
           col *= .6 + .4 * rib;
           if(vS.y > 11. && min(vS.x, vS.z) > 10.) col += AMBER * .9 * step(.93, hash2(floor(vec2(u / 5., v / 6.)) + seed * 40.)) * smoothstep(.22, .12, length(vec2(fract(u / 5.) - .5, (fract(v / 6.) - .5) * 1.2)));
         }
+        // Towers there wear neon frames: tubes down the corners, rings around the floors, each in one colour
+        if(zone.z > .01 && !roof && v > 7. && vS.y > 14. && vS.x > 5. && fract(seed * 23.) > .38){
+          float gap = 7. + floor(fract(seed * 71.) * 4.) * 5., k = fract(seed * 47.), su = fwidth(u), sv = fwidth(v), floor_ = floor(v / gap);
+          float edge = smoothstep(.16 + su, .16 - min(su, .1), abs(halfW - abs(u) - .7)) * step(.22, hash2(vec2(floor_, seed * 19. + face)));
+          float ring = smoothstep(.16 + sv, .16 - min(sv, .1), abs(mod(v, gap) - .6)) * step(.45, hash2(vec2(floor_ * 3., seed * 29.))) * step(abs(u), halfW - .7);
+          vec3 tube = k < .45 ? vec3(.10,.90,.34) : k < .68 ? vec3(.66,.95,.16) : k < .88 ? vec3(.08,.80,.74) : vec3(.12,.62,.95);
+          float near_ = exp(-abs(halfW - abs(u) - .7) * .9) * .05, pulse = hash2(vec2(floor_, seed * 5.)) > .93 ? step(.3, hash1(floor(uTime * 11.) + floor_)) : 1.;
+          col += tube * (max(edge, ring) * pulse * 1.5 + near_) * zone.z;
+        }
         // The underground: walls lose their surface and the code shows through
         float code = roof ? 0. : dissolve(vWp);
         if(code > .01){ vec2 c = codeRain(vec2(u + halfW, v), seed * 90. + face); col = mix(col, col * .35 + mix(GREEN, vec3(.6,1.,.75), c.y) * c.x * (.75 + c.y), code); }
         col += wall * uFlash * vec3(3.,4.,6.) * max(n.y*.6 + .4, 0.);
-        gl_FragColor = vec4(applyHaze(col, vWp), 1.);
+        gl_FragColor = vec4(applyHaze(clamp(col, 0., 24.), vWp), 1.);
       }`,
   });
 }

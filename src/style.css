@@ -19,17 +19,17 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
 
 /* Loader: five bars of flat colour that slide off when the city is ready */
-#loader { position: absolute; inset: 0; z-index: 9; }
-#loader .bars { position: absolute; inset: 0; display: grid; }
-#loader i { background: var(--amber); transition: transform .9s var(--out); }
-#loader i:nth-child(2) { background: var(--red); transition-delay: .07s; }
-#loader i:nth-child(3) { background: var(--ink); transition-delay: .14s; }
-#loader i:nth-child(4) { background: var(--teal); transition-delay: .21s; }
-#loader i:nth-child(5) { background: var(--paper); transition-delay: .28s; }
-#loader p { position: absolute; left: var(--edge); right: var(--edge); top: 50%; transform: translateY(-50%); font: 400 clamp(2.6rem, 8vw, 7rem)/1 var(--display); text-transform: uppercase; }
-.ready #loader i { transform: translateX(101%); }
-.ready #loader i:nth-child(even) { transform: translateX(-101%); }
+#loader { position: absolute; inset: 0; z-index: 9; overflow: hidden; background: #0b0b0c; }
+/* Television snow, then the set tunes in: the picture folds to a line and the city is behind it */
+#loader .snow { position: absolute; inset: -320px; background-size: 480px; image-rendering: pixelated; animation: snow .55s steps(1) infinite; }
+#loader::after { content: ''; position: absolute; inset: -40% 0; background: linear-gradient(transparent 40%, rgb(0 0 0 / .42) 47%, rgb(255 255 255 / .07) 52%, transparent 60%), radial-gradient(ellipse 75% 45%, transparent 55%, rgb(0 0 0 / .6)); animation: roll 5s linear infinite; }
+#loader p { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: .7em 1.1em; background: #0b0b0c; color: var(--paper); font-size: 1rem; white-space: nowrap; }
+@keyframes snow { 0% { transform: none } 11% { transform: translate(-133px, 87px) } 22% { transform: translate(91px, -211px) } 33% { transform: translate(-257px, -49px) } 44% { transform: translate(203px, 151px) scaleX(-1) } 55% { transform: translate(-37px, 239px) } 66% { transform: translate(271px, -113px) scaleY(-1) } 77% { transform: translate(-179px, -263px) } 88% { transform: translate(143px, 29px) scale(-1) } }
+@keyframes roll { from { transform: translateY(-30%) } to { transform: translateY(30%) } }
+@keyframes tune { 0% { clip-path: inset(0); opacity: 1 } 45% { clip-path: inset(49.6% 0); opacity: 1 } 80% { clip-path: inset(49.8% 46%); opacity: 1 } 100% { clip-path: inset(50% 50%); opacity: 0 } }
+.ready #loader { animation: tune .75s .15s cubic-bezier(.6, 0, .3, 1) forwards; }
 .ready #loader p { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #loader .snow, #loader::after { animation: none; } .ready #loader { animation: none; opacity: 0; transition: opacity .6s; } }
 .ready #loader { pointer-events: none; }
 
 .btn { min-height: 52px; padding: 9px 24px 7px; font: 400 1.6rem/1 var(--display); text-transform: uppercase; letter-spacing: .02em; background: var(--ink); color: var(--paper); transition: background .15s, color .15s; }
@@ -68,17 +68,27 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #tools { position: absolute; right: var(--edge); top: max(22px, env(safe-area-inset-top)); display: flex; gap: 2px; background: rgb(11 10 12 / .66); }
 .tool { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: .88rem; text-shadow: 0 1px 6px #000; }
 .tool:hover, #tour[aria-pressed="true"], .tool[aria-expanded="true"] { color: var(--ink); background: var(--amber); text-shadow: none; }
+/* the bars stay out of the way: they come when the mouse goes to the top, a finger taps there, or the keyboard gets there */
+:is(#stops, #tools), #hud::before { opacity: 0; transition: opacity .45s .1s; }
+#hud :is(#stops, #tools) :is(button, input) { pointer-events: none; }
+:is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(#keys:not([hidden]))) :is(#stops, #tools), :is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(#keys:not([hidden])))::before { opacity: 1; transition: opacity .2s; }
+:is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(#keys:not([hidden]))) :is(#stops, #tools) :is(button, input) { pointer-events: auto; }
+#hud::after { content: ""; position: absolute; left: 50%; top: max(7px, env(safe-area-inset-top)); width: 44px; height: 3px; margin-left: -22px; background: var(--paper); opacity: .3; transition: opacity .3s; }
+.bars #hud::after, [data-trip] #hud::after { opacity: 0; }
 #speed { position: absolute; left: var(--edge); bottom: max(20px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: end; text-shadow: 0 2px 12px #000; }
 #speed b { grid-row: span 2; font: 400 6.4rem/.78 var(--display); font-variant-numeric: tabular-nums; }
 #speed span, #speed em { font: 400 .85rem/1.3 var(--mono); }
-#map { position: absolute; right: var(--edge); bottom: max(20px, env(safe-area-inset-bottom)); width: 264px; height: 149px; border: 1px solid rgb(79 208 224 / .35); }
-[data-cam="cabin"] #map, [data-cam="cabin"] #speed, [data-cam="film"] :is(#map, #speed, #stops) { display: none; }
+[data-cam="cabin"] #speed, [data-cam="film"] :is(#speed, #stops) { display: none; }
 #prompt { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 58px; padding: 6px 22px; display: flex; gap: 16px; align-items: center; background: var(--c); color: var(--i); white-space: nowrap; animation: slide .45s var(--out); }
+/* Inside the black hole only the way out stays */
+[data-trip] :is(#speed, #stops, #tools, #keys, #pads) { display: none !important; }
+[data-trip] #note { padding: 10px 14px; background: rgb(11 10 12 / .62); }
 #prompt b { font: 400 2.1rem/1 var(--display); text-transform: uppercase; }
 #prompt:hover { background: var(--paper); color: var(--ink); }
 @keyframes slide { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 #note { position: absolute; left: var(--edge); top: 96px; width: max-content; max-width: min(17em, calc(100% - 32px)); text-align: left; text-shadow: 0 1px 8px #000, 0 0 2px #000; opacity: 0; transition: opacity .35s; }
 #note.on { opacity: 1; }
+#note.code { font-family: var(--mono); color: #8fe8b0; } #note.code b { color: #6fd3f2; }
 #note b { display: block; font: 400 1.25rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--amber); }
 #vol { width: 76px; height: 44px; margin: 0 6px 0 0; accent-color: var(--amber); pointer-events: auto; cursor: pointer; }
 #keys { position: absolute; right: var(--edge); top: 82px; width: 290px; padding: 18px 20px; background: rgb(11 10 12 / .88); }
@@ -114,8 +124,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #panel .close:hover { background: var(--paper); color: var(--ink); }
 
 #end { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 18px; text-align: right; padding: var(--edge); padding-bottom: max(var(--edge), env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(7 6 8 / .9)); }
-#end .card { font: 400 clamp(4.2rem, 13vw, 12rem)/.85 var(--display); }
-#end p { max-width: 30em; } #end .card { max-width: none; }
+.weight { font: italic 400 clamp(1.7rem, 4.2vw, 3.2rem)/1.15 'Times New Roman', Tinos, 'Liberation Serif', Georgia, serif; color: #f4f4f2; }
+#years { position: absolute; left: 50%; bottom: max(15vh, 118px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); text-align: center; font-variant-numeric: tabular-nums; } #years sup { font-size: .75em; line-height: 0; }
+#years.weight { bottom: 66%; }
+#end p { max-width: 30em; } #end .weight { max-width: none; }
 
 /* The plain page */
 #page header { padding: clamp(24px, 5vw, 72px) var(--edge); }
@@ -126,6 +138,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #page nav a:hover { background: var(--ink); color: var(--paper); }
 #page section { padding: clamp(40px, 7vw, 96px) var(--edge); }
 #page section h2 { font-size: clamp(5rem, 14vw, 13rem); }
+.wall { columns: 3 280px; column-gap: 18px; margin-top: 36px; } .wall img { margin: 0 0 18px; border: 0; break-inside: avoid; }
 html:not(.js) [data-play] { display: none; }
 @media (min-width: 960px) {
   #page :is(.project, .about) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5vw; align-content: start; }
@@ -147,9 +160,7 @@ html:not(.js) [data-play] { display: none; }
 .coarse #prompt { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 184px); }
 .coarse #note { left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); text-align: center; top: auto; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 252px); }
 .coarse [data-cam="cabin"] #note, [data-cam="cabin"].coarse #note { bottom: auto; top: 108px; left: 16px; transform: none; text-align: left; }
-.coarse #map { top: 76px; bottom: auto; width: 150px; height: 85px; }
 [data-cam="cabin"].coarse #speed, [data-cam="film"].coarse #speed { display: none; }
-@media (orientation: portrait) { .coarse #map { top: 108px; } [data-cam="cabin"].coarse #map { display: block; } .coarse #note { max-width: calc(100% - 190px) !important; } }
 @media (max-width: 1080px) {
   #stops button { padding-right: 0; } #stops span { display: none; }
   #stops { width: min(46vw, 420px); } #stops button { flex: 1; min-width: 0; } #stops i { margin-right: 3px; }
@@ -171,7 +182,6 @@ html:not(.js) [data-play] { display: none; }
 }
 .coarse #note { padding: 6px 10px; background: rgb(11 10 12 / .66); }
 /* The help card gets clear space on a phone */
-.coarse #hud:has(#keys:not([hidden])) #map { display: none !important; }
 @media (orientation: portrait) { [data-cam="cabin"].coarse #hud:has(#keys:not([hidden])) #note { top: 226px; max-width: calc(100% - 32px) !important; } }
 @media (max-height: 520px) { .coarse #keys { right: calc(var(--edge) + 104px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }

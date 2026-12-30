@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LIMIT, PITCH, buildCity, clearPath, collide } from '../src/core/city';
+import { keepIn } from '../src/core/outland';
+import { PITCH, buildCity, clearPath, collide } from '../src/core/city';
 import { BOOST, FLOOR, RADIUS, driveTo, idle, newCar, park, stepCar } from '../src/core/flight';
 import { dist, rng } from '../src/core/math';
 import { nextWaypoint } from '../src/core/nav';
@@ -30,7 +31,7 @@ describe('city', () => {
 });
 
 describe('driving', () => {
-  it('never ends inside a building or outside the city, whatever the driver does', () => {
+  it('never ends inside a building or outside the world, whatever the driver does', () => {
     const r = rng(1);
     const c = newCar();
     let k = idle();
@@ -38,7 +39,7 @@ describe('driving', () => {
       if (i % 40 === 0) k = { steer: r() * 2 - 1, throttle: r() * 1.4 - 0.4, lift: r() * 2 - 1.1, boost: r() < 0.6 };
       stepCar(c, k, city, 1 / 30);
       const bad = !Number.isFinite(c.pos.x + c.pos.y + c.pos.z + c.yaw) || collide(city, { ...c.pos }, RADIUS - 0.6)
-        || Math.max(Math.abs(c.pos.x), Math.abs(c.pos.z)) > LIMIT || c.pos.y < FLOOR;
+        || keepIn({ ...c.pos }) || c.pos.y < FLOOR;
       expect(bad, `frame ${i}`).toBeFalsy();
     }
   });
@@ -94,6 +95,21 @@ describe('billboards', () => {
         bumpBoards(boards, c.pos, 1 / 60);
       }
       if (left >= 9) stuck.push(`${from.id} to ${b.id} at ${aspect}: ${c.pos.x | 0},${c.pos.y | 0},${c.pos.z | 0} aims ${way.x | 0},${way.y | 0},${way.z | 0}`);
+    }
+    expect(stuck).toEqual([]);
+  });
+  it('reaches the high Contact board from the far east side', () => {
+    const spot = viewSpot(boards.find((b) => b.id === 'contact')!, 1.78), stuck: string[] = [];
+    for (const [x, y, z] of [[300, 151, -520], [500, 20, -520], [500, 250, -320], [500, 151, -120], [700, 151, -320], [700, 151, 0]]) {
+      const c = newCar(); c.pos = { x, y, z };
+      let way = c.pos, left = Infinity;
+      for (let i = 0; i < 75 * 60 && left >= 9; i++) {
+        if (i % 10 === 0) way = nextWaypoint(city, boards, c.pos, spot);
+        left = dist(c.pos, spot);
+        stepCar(c, driveTo(c, way, left), city, 1 / 60);
+        bumpBoards(boards, c.pos, 1 / 60);
+      }
+      if (left >= 9) stuck.push(`${x},${y},${z}`);
     }
     expect(stuck).toEqual([]);
   });

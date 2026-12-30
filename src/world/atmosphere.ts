@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { DistrictId } from '../core/districts';
 import { rng } from '../core/math';
+import { KEYS, seasonAt, skyOf, type Sky } from '../core/weather';
 
 const N = 256;
 function noiseTexture(): THREE.DataTexture {
@@ -21,26 +22,54 @@ export const shared = {
   uLow: { value: new THREE.Color() },
   uWarm: { value: new THREE.Color() },
   uDens: { value: 1 },
+  /** The sky over the car, each 0..1: see `core/weather.ts`. `uWet` is the ground, which dries slowly. */
+  uRain: { value: 0 }, uWet: { value: 0.3 }, uSnow: { value: 0 }, uStorm: { value: 0 }, uDusk: { value: 0 }, uBlue: { value: 0 }, uCloud: { value: 0.12 }, uJade: { value: 0 },
+  /** The season here, 0..1 each: leaves, blossom, fireflies, sand. */
+  uLeaf: { value: 0 }, uBloom: { value: 0 }, uFly: { value: 0 }, uSand: { value: 0 },
+  /** How far out along the coast the camera is, 0..1. Set by `world/shore.ts`. */
+  uShore: { value: 0 },
 };
 
-export interface Mood { low: number[]; warm: number[]; dens: number; rain: number }
+export interface Mood { low: number[]; warm: number[]; dens: number }
 export const MOODS: Record<DistrictId, Mood> = {
-  boulevard: { low: [0.0045, 0.015, 0.024], warm: [0.150, 0.045, 0.014], dens: 1, rain: 1 },
-  memory: { low: [0.040, 0.021, 0.012], warm: [0.170, 0.068, 0.028], dens: 1.7, rain: 0.35 },
-  machine: { low: [0.014, 0.0095, 0.006], warm: [0.085, 0.026, 0.008], dens: 1.35, rain: 0.8 },
-  underground: { low: [0.0022, 0.010, 0.006], warm: [0.006, 0.019, 0.010], dens: 1.5, rain: 0.55 },
-  skyline: { low: [0.0045, 0.014, 0.027], warm: [0.190, 0.058, 0.018], dens: 0.7, rain: 0.6 },
+  boulevard: { low: [0.0036, 0.0085, 0.0165], warm: [0.092, 0.030, 0.011], dens: 0.72 },
+  memory: { low: [0.105, 0.034, 0.013], warm: [0.25, 0.082, 0.024], dens: 1.15 },
+  machine: { low: [0.0085, 0.0115, 0.0150], warm: [0.042, 0.021, 0.013], dens: 1.5 },
+  underground: { low: [0.012, 0.072, 0.030], warm: [0.020, 0.105, 0.040], dens: 1.55 },
+  skyline: { low: [0.0060, 0.026, 0.072], warm: [0.060, 0.036, 0.046], dens: 0.62 },
 };
-let rainNow = 1;
-/** Eases the air toward the district; returns how hard it rains there. */
-export function setMood(id: DistrictId, dt: number): number {
-  const m = MOODS[id], k = 1 - Math.exp(-dt * 0.7);
-  shared.uLow.value.lerp(new THREE.Color().setRGB(m.low[0], m.low[1], m.low[2]), k);
-  shared.uWarm.value.lerp(new THREE.Color().setRGB(m.warm[0], m.warm[1], m.warm[2]), k);
-  shared.uDens.value += (m.dens - shared.uDens.value) * k;
-  return (rainNow += (m.rain - rainNow) * k);
+let held: Partial<Sky> = {};
+/** For checks: hold some of the weather still, or let go with `null`. */
+export const holdWeather = (s: Partial<Sky> | null) => { held = s ?? {}; };
+const tint = new THREE.Color();
+/** Eases the air toward a mix of districts (see `airAt`); returns how hard it rains. `rate` is how quickly. */
+export function setMood(air: Partial<Record<DistrictId, number>>, dt: number, rate = 0.7): number {
+  const k = 1 - Math.exp(-dt * rate), sky = Object.fromEntries(KEYS.map((n) => [n, 0])) as Sky, low = [0, 0, 0], warm = [0, 0, 0]; let dens = 0;
+  for (const [id, a] of Object.entries(air) as [DistrictId, number][]) {
+    if (a <= 0) continue; const m = MOODS[id], s = skyOf(id, shared.uTime.value); dens += m.dens * a;
+    for (let i = 0; i < 3; i++) { low[i] += m.low[i] * a; warm[i] += m.warm[i] * a; } for (const n of KEYS) sky[n] += s[n] * a;
+  }
+  Object.assign(sky, held);
+  shared.uLow.value.lerp(tint.setRGB(low[0], low[1], low[2]), k);
+  shared.uWarm.value.lerp(tint.setRGB(warm[0], warm[1], warm[2]), k);
+  shared.uDens.value += (dens - shared.uDens.value) * k;
+  const u = { rain: shared.uRain, snow: shared.uSnow, storm: shared.uStorm, dusk: shared.uDusk, blue: shared.uBlue, cloud: shared.uCloud, jade: shared.uJade };
+  for (const n of KEYS) u[n].value += (sky[n] - u[n].value) * k;
+  const wet = Math.min(1, 0.3 + shared.uRain.value * 1.2), w = shared.uWet;
+  w.value += (wet - w.value) * (1 - Math.exp(-dt * (wet > w.value ? 0.4 : 0.035)));
+  return shared.uRain.value;
 }
-setMood('boulevard', 100);
+setMood({ boulevard: 1 }, 100);
+/** Turns the season toward the one at this place. */
+export function setSeason(p: { x: number; z: number }, dt: number, rate: number) {
+  const s = seasonAt(p.x, p.z), k = 1 - Math.exp(-dt * rate), to: [{ value: number }, number][] = [[shared.uLeaf, s.leaf], [shared.uBloom, s.bloom], [shared.uFly, s.fly], [shared.uSand, s.sand]];
+  for (const [u, v] of to) u.value += (v - u.value) * k;
+}
+/** Runs `fn` in the air of another place, then puts everything back. */
+export function elsewhere(air: Partial<Record<DistrictId, number>>, fn: () => void) {
+  const all = [shared.uDens, shared.uRain, shared.uWet, shared.uSnow, shared.uStorm, shared.uDusk, shared.uBlue, shared.uCloud, shared.uJade, shared.uShore, shared.uFlash], was = all.map((u) => u.value), low = shared.uLow.value.clone(), warm = shared.uWarm.value.clone();
+  shared.uFlash.value = 0; setMood(air, 1000); try { fn(); } finally { all.forEach((u, i) => { u.value = was[i]; }); shared.uLow.value.copy(low); shared.uWarm.value.copy(warm); }
+}
 
 export const NOISE = /* glsl */ `
 uniform sampler2D tNoise;
@@ -56,14 +85,24 @@ float fbm(vec2 p){ float a = .5, s = 0.; for(int i=0;i<4;i++){ s += a*vnoise(p);
  * North burns amber; the rest of the sky takes the colour of the district.
  */
 export const HAZE = /* glsl */ `
-uniform float uFlash, uDens; uniform vec3 uLow, uWarm;
+uniform float uFlash, uDens, uDusk, uBlue, uJade, uShore; uniform vec3 uLow, uWarm;
 const vec3 AMBER = vec3(1.,.40,.10), CYAN = vec3(.06,.62,.80), CRIMSON = vec3(1.,.07,.06), GREEN = vec3(.05,.80,.26);
 vec3 hazeColor(vec3 d){
   float north = smoothstep(.05, 1., dot(normalize(d.xz + 1e-4), vec2(.06, -.998)));
   vec3 low = mix(uLow, uWarm, north * north);
   vec3 high = mix(vec3(.0012,.0032,.0062), vec3(.010,.0065,.0085), north);
+  // The other skies glow over the rooftops: sunset in the east, blue in the north-east, storm grey in the west
+  float e = smoothstep(.2, 1., d.x), w = smoothstep(.2, 1., -d.x);
+  low = mix(low, mix(vec3(.095,.030,.011), vec3(.006,.026,.070), smoothstep(.1,-.5,d.z)), e * .5 * (1. - uDusk) * (1. - uBlue));
+  low *= 1. - .35 * w;
   low *= mix(.22, 1., smoothstep(-.6, .02, d.y));
-  float h = exp(-max(d.y, 0.) * 4.6);
+  high = mix(high, mix(vec3(.030,.011,.022), vec3(.010,.009,.024), smoothstep(.25,.9,d.y)), uDusk);
+  high = mix(high, vec3(.0016,.0085,.030), uBlue);
+  high = mix(high, vec3(.0010,.0165,.0135), uJade);
+// Out on the coast the sky is a painting: a red line, then red, plum and navy up to black
+  float sh = uShore * smoothstep(-.3, .3, normalize(d).z); vec3 dawn = mix(vec3(.42,.045,.012), vec3(.085,.010,.016), smoothstep(0., .07, d.y)); dawn = mix(dawn, vec3(.006,.009,.034), smoothstep(.05, .24, d.y));
+  low = mix(low, dawn, sh); high = mix(high, vec3(.0012,.0018,.0060), sh);
+  float h = exp(-max(d.y, 0.) * mix(4.6, 2.3, max(max(uDusk, uJade), uBlue * .8)));
   return mix(high, low, h) + vec3(.10,.17,.26) * uFlash * (.2 + .5 * h);
 }
 vec3 applyHaze(vec3 col, vec3 wp){
@@ -85,7 +124,7 @@ vec3 streetGlow(vec3 wp){
   c = mix(c, CRIMSON * .8, smoothstep(.68,.78,b));
   c = mix(c, vec3(1.,.50,.20) * .8, z.x);
   c = mix(c, mix(AMBER * .5, CRIMSON * .45, smoothstep(.5,.62,b)), z.y);
-  c = mix(c, GREEN * .38, z.z);
+  c = mix(c, mix(GREEN * .55, vec3(.02,.85,.62) * .55, smoothstep(.40,.62,b)), z.z);
   return mix(c, CYAN * .5, z.w * .7);
 }
 `;
