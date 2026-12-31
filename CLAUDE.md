@@ -60,6 +60,7 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - The laptop runs browsers on its slow Intel chip by default. Measure there: about 40 to 60 fps. `thrift` mode drops detail first.
 - `src/world/award.ts` is Yunus's first award, the thing they are most proud of: keep it on the wins board and easy to see. At `wins` the autopilot stops further back first (`AWE` seconds), because the car's roof hides it from the reading spot. The college crest was left out of `award.webp` on purpose.
 - The view tilts up to the sky as the car climbs or rests (`skyward` in `game.ts`): without it the new sky was hardly ever seen. Keep big sky lights under white (`plate` in `cosmos.ts` compresses them), or bloom eats their colour.
+- The world's invisible walls (`EDGES` and the diamond's `SHIELD` in `outland.ts`) show red matrix code only when the car crashes into them: full for 10 s, then very light, and it stays (Yunus asked). `crash` and `scar` decide, `world/redcode.ts` draws. A new region goes into `RECTS` and gets its wall by itself.
 - The loading screen is TV static, made by a small script in `index.html` (Yunus asked).
 - Email is left off the site on purpose until Yunus asks for it.
 - An independent `reviewer` pass found seven input and state bugs the browser script missed (focus, held keys, end card, tour replay). Do one after any change to input or tour state.

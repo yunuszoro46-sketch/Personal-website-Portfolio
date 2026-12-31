@@ -59,6 +59,7 @@ import { makeChess } from './world/chess';
 import { makeForms } from './world/forms';
 import { makeCosmos } from './world/cosmos';
 import { carry, lightNear, planWay } from './core/spiral';
+import { makeRedCode } from './world/redcode';
 import { makeSpiral } from './world/spiral';
 import { makeLibrary } from './world/library';
 import { makeSponge } from './world/sponge';
@@ -153,8 +154,8 @@ export async function boot(giveUp: () => void) {
     const at = eye.position, was = [model.group, moth.group, cabin.mask, tunnel.mesh, drift].map((o) => [o, o.visible] as const); was.forEach(([o]) => { o.visible = false; });
     elsewhere(airOf(at), () => { scenery(at, 0); cull(at, tmp.set(0, 0, -10).applyQuaternion(eye.quaternion).add(at)); renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null); });
     was.forEach(([o, v]) => { o.visible = v; }); scenery(camera.position, 0); cull(camPos, camLook); cosmos.deal(universe());
-  }), tunnel = makeTunnel(); scene.add(gates.group, tunnel.mesh);
-  const post = makePost(renderer, scene, camera, coarse ? 0 : 2, cabin);
+  }), tunnel = makeTunnel(); scene.add(gates.group, tunnel.mesh); const redcode = makeRedCode(coarse, calm); scene.add(redcode.group);
+  const STILL = { x: 0, y: 0, z: 0 }, post = makePost(renderer, scene, camera, coarse ? 0 : 2, cabin);
 
   // State
   let mode: 'title' | 'drive' = 'title', panel: string | null = null, onPage = false, returnTo: HTMLElement | null = null;
@@ -494,7 +495,7 @@ export async function boot(giveUp: () => void) {
     for (let i = 0; i < n; i++) { hit = !!stepCar(car, k, city, dt / n).hit || hit; if (bumpBoards(boards, car.pos, dt / n)) { car.speed *= Math.exp(-4 * dt); hit = true; } }
     if (stepRoad(road, car, dt)) { car.speed *= Math.exp(-3 * dt); hit = true; }
     const back = pageBack(car.pos.x); if (back) { car.pos.x += back; camPos.x += back; camLook.x += back; mothPos.x += back; } // the library has no end
-    driveOff(car.pos); if (offer?.kind === 'edge') car.speed *= Math.exp(-1.1 * dt); // slow down at the edge
+    driveOff(car.pos);
     if (car.pos.z < -330 && !kit) prepare().catch(() => {}); // close enough to need it soon
     if (hit && Math.abs(car.speed) > 14 && shake < 0.05) { shake = jolt = 1; hull = Math.max(0.35, hull - 0.02 - Math.abs(car.speed) * 0.0016); }
     if (!$('keys').hidden && Math.abs(car.speed) > 20 && (drove += dt) > 3.5) setHelp(false);
@@ -760,6 +761,8 @@ export async function boot(giveUp: () => void) {
     if (arrive <= 0 && ahead > 0) { tunnel.uniforms.uA.value.setRGB(...toneOf(car.pos)); tunnel.uniforms.uB.value.copy(tunnel.uniforms.uA.value); }
     rushed = arrive > 0 ? warp : damp(rushed, warp, 7, dt); tunnel.uniforms.uMix.value = arrive > 0 ? clamp((1 - q) * 1.5, 0, 1) : 0; tunnel.set(rushed, inCabin() ? 3 : camera.position.distanceTo(model.group.position) + 5, dt, camera.aspect, !inCabin());
     gates.group.visible = arrive < WAY - 0.9; // the gate just left would stand in front of the lens
+    const f = heading(car.yaw);
+    if (redcode.update(car.pos, mode === 'drive' ? { x: f.x * car.speed, y: car.climb, z: f.z * car.speed } : STILL, camera.position, dt)) { if (Math.abs(car.speed) > 14) shake = jolt = 1; car.speed *= 0.3; } // the end of the world: nothing to see until you hit it
     gates.update(camera.position, dt, time, mode !== 'drive' || arrive > 0 || shots % 5 !== 2, car.pos, !!going);
     const film = post.film;
     film.uTime.value = time; film.uDark.value = ride || inLibrary(camera.position) ? 0 : gloom; film.uFade.value = (1 - cover) * fade * clamp(Math.abs(dip - 0.5) * (nextCam === 'cabin' ? 5.5 : 4), 0, 1) * (calm && arrive > 0 ? clamp(1 - arrive / 0.45, 0, 1) : 1); film.uWhite.value = 0; film.uShake.value = calm ? 0 : shake;

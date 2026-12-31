@@ -131,6 +131,37 @@ export function landAt(x: number, z: number): number {
   return y;
 }
 
+/** One straight piece of the end of the world. `nx`, `nz` point back inside. */
+export interface Edge { x0: number; z0: number; x1: number; z1: number; nx: number; nz: number }
+/** Every line where `keepIn` stops the car: the outer sides of the regions, without the ways from one into another. */
+export const EDGES: Edge[] = RECTS.filter((r) => r !== HALL).flatMap((r) => {
+  const out: Edge[] = [];
+  for (const [axis, at, n] of [['x', r.x0, 1], ['x', r.x1, -1], ['z', r.z0, 1], ['z', r.z1, -1]] as const) {
+    let left = [axis === 'x' ? [r.z0, r.z1] : [r.x0, r.x1]];
+    for (const o of RECTS) {
+      const past = at - n * 0.5, [a0, a1, b0, b1] = axis === 'x' ? [o.x0, o.x1, o.z0, o.z1] : [o.z0, o.z1, o.x0, o.x1];
+      if (o !== r && past > a0 && past < a1) left = left.flatMap(([a, b]) => [[a, Math.min(b, b0)], [Math.max(a, b1), b]].filter(([c, d]) => d > c));
+    }
+    for (const [a, b] of left) out.push(axis === 'x' ? { x0: at, z0: a, x1: at, z1: b, nx: n, nz: 0 } : { x0: a, z0: at, x1: b, z1: at, nx: 0, nz: n });
+  }
+  return out;
+});
+/** How far a place is from one piece of the edge. */
+export const edgeAway = (e: Edge, x: number, z: number) => Math.hypot(x - clamp(x, e.x0, e.x1), z - clamp(z, e.z0, e.z1));
+/** The ball of still air round the diamond that nothing can enter. */
+export const SHIELD = DIAMOND.h + 6;
+
+/** The way the invisible wall pushes back when something at `p` moving with `v` runs into it, or null. Resting against it is not running into it. */
+export function crash(p: V3, v: V3): V3 | null {
+  const into = (n: V3) => (v.x * n.x + v.y * n.y + v.z * n.z < -2 ? n : null);
+  for (const e of EDGES) if (edgeAway(e, p.x, p.z) < 0.05) { const n = into({ x: e.nx, y: 0, z: e.nz }); if (n) return n; }
+  const d = DIAMOND, x = p.x - d.x, y = p.y - d.y, z = p.z - d.z, n = Math.hypot(x, y, z);
+  return n > 1 && n < SHIELD + 0.05 ? into({ x: x / n, y: y / n, z: z / n }) : null;
+}
+/** How strongly the code shows, `age` seconds after the last hit: ten seconds in full, then very light, and it stays that way. */
+export const SCAR = { full: 10, melt: 3, faint: 0.13 };
+export const scar = (age: number) => 1 - (1 - SCAR.faint) * ease((age - SCAR.full) / SCAR.melt);
+
 /** Puts a point back inside the world and out of the diamond. Returns whether it had to be moved. */
 export function keepIn(p: V3): boolean {
   let moved = false;
@@ -140,7 +171,7 @@ export function keepIn(p: V3): boolean {
     p.x = bx; p.z = bz; moved = true;
   }
   if (shelve(p, 3.4)) moved = true;
-  const d = DIAMOND, dx = p.x - d.x, dy = p.y - d.y, dz = p.z - d.z, n = Math.hypot(dx, dy, dz), r = d.h + 6;
+  const d = DIAMOND, dx = p.x - d.x, dy = p.y - d.y, dz = p.z - d.z, n = Math.hypot(dx, dy, dz), r = SHIELD;
   if (n < r - 1e-6) { const k = r / Math.max(n, 0.01); p.x = d.x + (n < 0.01 ? r : dx * k); p.y = d.y + dy * k; p.z = d.z + dz * k; moved = true; }
   return moved;
 }
