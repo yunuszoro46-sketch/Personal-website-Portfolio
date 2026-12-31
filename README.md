@@ -8,6 +8,8 @@ The portfolio of Yunus Been Hashem, as a city that remembers. You sit in a black
 
 There are five districts, Neon Boulevard, Memory, Machine, Digital Underground and Skyline, with a desert and a shore beyond them. Each has its own sky, season and song. Gates join them like parallel universes: each leads through a corridor of mirrors to somewhere you have not been, under another sky, and after the last one you are back where you started. There is no map. Overhead there are pulsars, a black hole eating a star, two more about to merge, a magnetar, the planets in line and the paths of falling galaxies. Along the way: eleven of my own paintings, a tower of calculus, a clock that only shows 1:11 and its cousins, five hidden cicadas, a burning tower of old diary pages, and spiders.
 
+The city also remembers you. Another car follows your road 71 seconds behind, and it is you. Next time you come, your last drive is still out there. Every place you find becomes a star in a constellation only you have. All of it is kept in your own browser and sent nowhere.
+
 If 3D is not available, or you would rather just read, the same content is a normal web page.
 
 ## Run it
@@ -32,7 +34,10 @@ npm run preview  # serve dist/ locally
 | E | Read the billboard in front of you |
 | T | Tour: the car visits every unread billboard by itself |
 | V | Change view: inside, behind, film camera |
+| P | Take a postcard: a picture of what you see, with your own constellation |
 | M, H, Esc | Sound, help, close |
+
+A game controller works too: left stick and triggers drive, A boosts, X reads.
 
 Click or tap any billboard, or a name in the top bar, to fly there. The bar appears when the mouse, a tap or the Tab key reaches the top of the screen. On touch screens there is a stick and three buttons. Let go and the car hovers. Any key or tap skips the opening.
 

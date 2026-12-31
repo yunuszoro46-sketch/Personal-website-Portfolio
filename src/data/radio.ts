@@ -6,6 +6,14 @@ export interface Line { from: string; text: string }
 
 /** Said under the award, over anything else on the air. */
 export const AWARD_LINE: Line = { from: 'Yunus', text: profile.proudest };
+/** Said when you meet your own car from earlier, and when you look up at your own stars. */
+export const ECHO_LINES: Record<string, Line> = {
+  now: { from: '1:11 ago', text: 'That car is you. The city is a little behind.' },
+  past: { from: 'Last time', text: 'Somebody drove this road before. It was you.' },
+  again: { from: 'Again', text: 'There you go. You do not know yet what you are about to see.' },
+  sky: { from: 'Look up', text: 'Every place you find leaves a star. Nobody else has this sky.' },
+  year: { from: 'Far away', text: 'Somewhere past the towers it is New Year. The sound does not reach us.' },
+};
 /** Heard once each, close to the place itself. Keys match `core/places.ts`. */
 export const PLACE_LINES: Record<string, Line> = {
   bar: { from: 'The Last Set', text: 'He plays the same song every night. He says it isn’t finished yet.' },

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { CODE, HAZE, NOISE, shared } from './atmosphere';
 
-export const mirrorPace = { every: 2 };
+/** `now` asks for a fresh picture in the next frame, whatever the pace. */
+export const mirrorPace = { every: 2, now: false };
 /** Street level: wet asphalt, pavements and puddles, and the harbour in the north. One planar mirror, broken up by the surface. */
 export function makeGround(resolution: number): Reflector {
   const water = new Reflector(new THREE.PlaneGeometry(4200, 4200), {
@@ -100,6 +101,10 @@ export function makeGround(resolution: number): Reflector {
   Object.assign(u, shared);
   // The mirror is redrawn every second frame, less often on a slow machine. It is projected onto the ground, so it stays in place in between.
   const mirror = water.onBeforeRender; let turn = 0;
-  water.onBeforeRender = function (...a) { if (turn++ % mirrorPace.every === 0) mirror.apply(this, a); };
+  water.onBeforeRender = function (...a) {
+    // The mirror's camera is a copy of the eye, layers and all: without this it also draws everything marked NO_REFLECT
+    (water as unknown as { getReflectionCamera(eye: THREE.Camera): THREE.Camera }).getReflectionCamera(a[2]).layers.set(0);
+    if (turn++ % mirrorPace.every === 0 || mirrorPace.now) { mirrorPace.now = false; mirror.apply(this, a); }
+  };
   return water;
 }

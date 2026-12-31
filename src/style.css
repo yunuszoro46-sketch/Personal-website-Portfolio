@@ -81,7 +81,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 [data-cam="cabin"] #speed, [data-cam="film"] :is(#speed, #stops) { display: none; }
 #prompt { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 58px; padding: 6px 22px; display: flex; gap: 16px; align-items: center; background: var(--c); color: var(--i); white-space: nowrap; animation: slide .45s var(--out); }
 /* Inside the black hole only the way out stays */
-[data-trip] :is(#speed, #stops, #tools, #keys, #pads) { display: none !important; }
+[data-trip] :is(#speed, #stops, #keys, #pads, #tools > :not(#sound, #photo)) { display: none !important; }
 [data-trip] #note { padding: 10px 14px; background: rgb(11 10 12 / .62); }
 #prompt b { font: 400 2.1rem/1 var(--display); text-transform: uppercase; }
 #prompt:hover { background: var(--paper); color: var(--ink); }
@@ -167,7 +167,8 @@ html:not(.js) [data-play] { display: none; }
 }
 @media (max-width: 700px) {
   #stops { left: 10px; right: 10px; width: auto; top: max(10px, env(safe-area-inset-top)); }
-  #tools { right: 6px; top: calc(max(10px, env(safe-area-inset-top)) + 34px); }
+  #tools { left: 6px; right: 6px; top: calc(max(10px, env(safe-area-inset-top)) + 34px); }
+  .tool { flex: 1 1 auto; padding: 0 3px; font-size: .84rem; }
   #vol { display: none; } #note { top: 108px; left: 16px; }
   #keys { right: 10px; left: 10px; width: auto; top: 104px; }
   #title h1 { font-size: clamp(5.4rem, 29vw, 9rem); }
@@ -182,6 +183,6 @@ html:not(.js) [data-play] { display: none; }
 }
 .coarse #note { padding: 6px 10px; background: rgb(11 10 12 / .66); }
 /* The help card gets clear space on a phone */
-@media (orientation: portrait) { [data-cam="cabin"].coarse #hud:has(#keys:not([hidden])) #note { top: 226px; max-width: calc(100% - 32px) !important; } }
+@media (orientation: portrait) { [data-cam="cabin"].coarse #hud:has(#keys:not([hidden])) #note { top: 324px; max-width: calc(100% - 32px) !important; } }
 @media (max-height: 520px) { .coarse #keys { right: calc(var(--edge) + 104px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }

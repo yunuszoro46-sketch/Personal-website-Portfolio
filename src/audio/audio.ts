@@ -19,7 +19,8 @@ export class Audio {
   on = true; volume = 0.4;
   private decks: Deck[] = []; private live = 0;
   private ear = new Ear(); private fade = 1; private waiting = 0;
-  private spot = new Map<string, number>(); private broken = new Set<string>();
+  private spot = new Map<string, number>(); /** Songs that did not come, and when to try them again. */ private broken = new Map<string, number>();
+  private clock = 0; private stopped = 0; /** The music was stopped from outside. */ onQuiet: () => void = () => {};
   private ctx: AudioContext | null = null;
   private n!: Engine; private far: Space | null = null;
   private hidden = false; private nap = 0; private rising = 0; private driven = 0;
@@ -30,6 +31,8 @@ export class Audio {
 
   /** Must be called from a click or key press, or the browser will not play it. The first song downloads only now. */
   start() {
+    // A phone call can stop the whole sound graph; the next touch brings it back
+    if (!this.ctx) for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (this.on && !this.hidden && this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {}); });
     if (!this.ctx) try { this.ctx = new AudioContext(); this.n = this.build(this.ctx); try { this.far = new Space(this.ctx, this.n.master); } catch { this.far = null; } } catch { void this.ctx?.close().catch(() => {}); this.ctx = null; }
     if (!this.decks.length) {
       const first = this.songs[0]; this.decks = [this.deck(), this.deck()];
@@ -42,17 +45,19 @@ export class Audio {
   hear(scene: Scene, dt: number) {
     const now = this.ear.update(scene, dt), [a, b] = [this.decks[this.live], this.decks[1 - this.live]];
     if (!a || !this.on || this.hidden) return;
-    this.level();
+    this.level(); this.clock += dt;
+    // Stopped from outside: a media key, a phone call, a browser that said no. Say so instead of starting again by itself
+    if (a.el.paused && !a.el.error) { if ((this.stopped += dt) > 1) { this.stopped = 0; this.onQuiet(); } return; } this.stopped = 0;
     if (this.fade < 1) {
       this.fade = Math.min(1, this.fade + dt / MELT); [a.at, b.at] = melt(this.fade); this.level();
       if (this.fade >= 1) { this.keep(b); b.el.pause(); }
       return;
     }
-    const want = this.songs.find((t) => t.scenes.includes(now)); if (!want || want === a.track || this.broken.has(want.file)) { this.waiting = 0; if (!b.el.paused) b.el.pause(); return; }
+    const want = this.songs.find((t) => t.scenes.includes(now)); if (!want || (want === a.track && !a.el.error) || (this.broken.get(want.file) ?? 0) > this.clock) { this.waiting = 0; if (!b.el.paused) b.el.pause(); return; }
     if (b.track !== want || b.el.paused) { this.load(b, want); b.at = 0; this.level(); this.waiting = 0; void b.el.play().catch(() => {}); return; }
-    // The old song plays on until the new one really sounds. A song that never comes is left out for this visit.
+    // The old song plays on until the new one really sounds. A song that does not come is tried again after a minute.
     if (b.el.readyState >= 3 && !b.el.seeking) { this.live = 1 - this.live; this.fade = 0; this.waiting = 0; }
-    else if ((this.waiting += dt) > 25 || b.el.error) { this.broken.add(want.file); b.el.pause(); b.track = null; this.waiting = 0; }
+    else if ((this.waiting += dt) > 25 || b.el.error) { this.broken.set(want.file, this.clock + 60); b.el.pause(); b.track = null; this.waiting = 0; }
   }
   /** What is playing, for the station line and for checks. */
   get playing() { return this.decks[this.live]?.track ?? null; }
@@ -75,7 +80,7 @@ export class Audio {
   }
 
   /** Space, by the game's clock; `near` is `depth()` from `core/space.ts`. */
-  listen(time: number, near: number) { if (!this.hidden) this.far?.update(time, near, !this.audible()); }
+  listen(time: number, near: number) { if (!this.hidden) this.far?.update(time, near, !this.audible() || this.ctx?.state !== 'running'); }
 
   /** The turbine spinning up. */
   ignition() {
@@ -123,12 +128,12 @@ export class Audio {
     return { el, gain, track: null, at: 0 };
   }
   private load(d: Deck, t: Track) {
-    if (d.track === t) return;
+    if (d.track === t && !d.el.error) return;
     this.keep(d); d.track = t; d.el.src = t.file;
     const from = this.spot.get(t.file); if (from) d.el.addEventListener('loadedmetadata', () => { if (d.track === t) d.el.currentTime = from; }, { once: true });
   }
   /** Coming back to a place picks its song up where it was left. */
-  private keep(d: Deck) { if (d.track) this.spot.set(d.track.file, d.el.currentTime); }
+  private keep(d: Deck) { if (d.track && d.el.readyState > 0) this.spot.set(d.track.file, d.el.currentTime); }
   private level() {
     for (const d of this.decks) {
       const v = d.at * (d.track?.gain ?? 0) * edge(d.el.currentTime, d.el.duration);

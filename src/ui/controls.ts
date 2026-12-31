@@ -1,12 +1,13 @@
 import { clamp } from '../core/math';
 import type { Controls } from '../core/flight';
+import { readPad } from '../core/pad';
 
 const KEYS: Record<string, string> = {
   KeyW: 'go', ArrowUp: 'go', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'up', KeyC: 'down', ShiftLeft: 'boost', ShiftRight: 'boost',
 };
 
-/** Keyboard, mouse drag and touch, merged into one set of controls. */
+/** Keyboard, mouse drag, touch and game controllers, merged into one set of controls. */
 export class Input {
   private held = new Set<string>();
   private stick = { x: 0, y: 0 };
@@ -16,6 +17,11 @@ export class Input {
   paused = false;
   onKey: (code: string) => void = () => {};
   onTap: (x: number, y: number) => void = () => {};
+  /** The controller's right stick, -1..1, y down like the mouse. */
+  look = { x: 0, y: 0 };
+  private pad: Controls = { steer: 0, throttle: 0, lift: 0, boost: false };
+  /** Buttons already down, per controller. */
+  private pressed = new Map<number, Set<number>>();
 
   constructor(view: HTMLElement, stick: HTMLElement, pads: HTMLElement) {
     addEventListener('keydown', (e) => {
@@ -68,17 +74,44 @@ export class Input {
     });
   }
 
-  clear() { this.held.clear(); this.drag = null; this.stick = { x: 0, y: 0 }; }
+  // Buttons still down stay remembered, or clearing would press them again
+  clear() { this.held.clear(); this.drag = null; this.stick = { x: 0, y: 0 }; this.pad = { steer: 0, throttle: 0, lift: 0, boost: false }; this.look = { x: 0, y: 0 }; }
+
+  /** Read the controllers. Safe to call more than once a frame: each press is sent only once. */
+  poll() {
+    let pads: readonly (Gamepad | null)[] = [];
+    // missing in some browsers, and throws where a permissions policy blocks it
+    try { pads = navigator.getGamepads?.() ?? []; } catch { /* no controllers */ }
+    const sum: Controls = { steer: 0, throttle: 0, lift: 0, boost: false }, look = { x: 0, y: 0 }, codes: string[] = [], seen = new Set<number>();
+    for (const g of pads) {
+      if (!g || !g.connected || g.mapping !== 'standard') continue;
+      let held = this.pressed.get(g.index);
+      if (!held) this.pressed.set(g.index, held = new Set());
+      seen.add(g.index);
+      const r = readPad(g.axes, g.buttons, held);
+      sum.steer += r.controls.steer; sum.throttle += r.controls.throttle; sum.lift += r.controls.lift; sum.boost ||= r.controls.boost;
+      look.x = clamp(look.x + r.look.x, -1, 1); look.y = clamp(look.y + r.look.y, -1, 1);
+      codes.push(...r.codes);
+    }
+    for (const i of this.pressed.keys()) if (!seen.has(i)) this.pressed.delete(i);
+    // like the keyboard: the plain page keeps its keys, and menu keys work while driving is off
+    if (!this.paused) for (const c of codes) this.onKey(c);
+    // after the keys, which may have opened a panel
+    const on = this.enabled && !this.paused;
+    this.pad = on ? sum : { steer: 0, throttle: 0, lift: 0, boost: false };
+    this.look = on ? look : { x: 0, y: 0 };
+  }
 
   read(): Controls {
+    this.poll();
     if (!this.enabled) return { steer: 0, throttle: 0, lift: 0, boost: false };
-    const h = (k: string) => (this.held.has(k) ? 1 : 0), d = this.drag?.moved ? this.drag : null;
+    const g = this.pad, h = (k: string) => (this.held.has(k) ? 1 : 0), d = this.drag?.moved ? this.drag : null;
     const curve = (v: number) => Math.sign(v) * v * v;
     return {
-      steer: clamp(h('right') - h('left') + curve(this.stick.x) + (d ? clamp(d.dx / 200, -1, 1) : 0), -1, 1),
-      throttle: clamp(h('go') - h('back') - (Math.abs(this.stick.y) > 0.2 ? this.stick.y : 0), -1, 1),
-      lift: clamp(h('up') - h('down') - (d ? clamp(d.dy / 200, -1, 1) : 0), -1, 1),
-      boost: this.held.has('boost'),
+      steer: clamp(h('right') - h('left') + curve(this.stick.x) + (d ? clamp(d.dx / 200, -1, 1) : 0) + g.steer, -1, 1),
+      throttle: clamp(h('go') - h('back') - (Math.abs(this.stick.y) > 0.2 ? this.stick.y : 0) + g.throttle, -1, 1),
+      lift: clamp(h('up') - h('down') - (d ? clamp(d.dy / 200, -1, 1) : 0) + g.lift, -1, 1),
+      boost: this.held.has('boost') || g.boost,
     };
   }
   get active() { const c = this.read(); return Math.abs(c.steer) + Math.abs(c.throttle) + Math.abs(c.lift) > 0.05; }

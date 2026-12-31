@@ -9,7 +9,7 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - `src/data/profile.ts`: every fact shown on the site. Keep it true; nothing is written anywhere else.
 - `src/data/radio.ts`: original radio and place lines. `src/core/places.ts`: where the story places are.
 - `src/data/journal.ts`: Yunus's own diary lines for the burning Journal tower. Deeply personal: never rewrite or add any.
-- `src/core/`: city, districts, roads, flight, `nav.ts` (autopilot), tour, film camera, `outland.ts` (desert, shore), `doors.ts` (gates), `journey.ts` (black hole trip, 5 legs), `weather.ts` (seasons), `score.ts` (which song where), `synchro.ts` (1:11 clock), `cipher.ts` (cicada hunt). Deterministic, no Three.js, tested in `tests/`.
+- `src/core/`: city, districts, roads, flight, `nav.ts` (autopilot), tour, film camera, `outland.ts` (desert, shore), `doors.ts` (gates), `journey.ts` (black hole trip, 5 legs), `weather.ts` (seasons), `score.ts` (which song where), `synchro.ts` (1:11 clock), `cipher.ts` (cicada hunt). `echo.ts` (tape of your own drive), `constellation.ts` (your own stars), `pad.ts` (game controller), `newyear.ts`. Deterministic, no Three.js, tested in `tests/`.
 - `src/world/`: one file per thing you see. `atmosphere.ts` has the shared haze and noise. `gates.ts` also has the mirror tunnel, which the black hole trip shares.
 - `src/world/cockpit.ts` is the interior's shape, `cabin.ts` draws it (glass, rain, light, motion), `ui/dials.ts` paints its screens. `landmarks.ts` has the story places.
 - `src/world/trip.ts` is loaded only when the car falls in. `tools/bake-fractal.ts` makes `public/fractal*.webp`.
@@ -28,6 +28,8 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - No map: the city should surprise. The top bar hides until the mouse, a tap or the keyboard reaches it.
 
 ## Gotchas
+- `Reflector` copies the eye's layers: `ground.ts` sets its camera back to layer 0, or everything marked `NO_REFLECT` is drawn twice.
+- `drawImage` or `toDataURL` of the canvas only works in the same task as a draw (`photo()` in `game.ts`).
 - A shader that uses `NOISE` needs the `tNoise` uniform (`glow()` and `...shared` give it).
 - Dense glowing points use max blending; additive burns out to white up close.
 - `Cabin.mask` hides the street behind the dash; keep it in step with the cockpit shape. It is most of the cabin's frame rate.
@@ -51,3 +53,7 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - The loading screen is TV static, made by a small script in `index.html` (Yunus asked).
 - Email is left off the site on purpose until Yunus asks for it.
 - An independent `reviewer` pass found seven input and state bugs the browser script missed (focus, held keys, end card, tour replay). Do one after any change to input or tour state.
+- The city remembers the visitor: a green ghost of your own car 71 seconds behind (1:11), an amber one replaying your last visit, and after the black hole your first drive of the night again. Each place found is a star in your own constellation. Both stay in the browser (`localStorage`), nothing is sent anywhere. P saves a postcard.
+- Music paused from outside (media key, headphones) turns the button to Muted; the game never fights it.
+- Fireworks show on 31 December and 1 January only, by the visitor's clock, silent and never in the north, where the black hole is.
+- Speed on the laptop is limited by triangles, not pixels: measure those first. Next idea, not done: draw the cabin's inside before its glass (about 1 ms).
