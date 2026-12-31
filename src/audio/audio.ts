@@ -1,26 +1,28 @@
-import { Ear, MELT, melt, type Scene } from '../core/score';
+import { Ear, MELT, edge, melt, type Scene } from '../core/score';
 import type { Track } from '../data/profile';
+import { comfort } from './comfort';
+import { Space } from './space';
 
 export interface Ride { speed: number /* m/s, boost max ~100 */; throttle: number /* -1..1 */; boost: boolean; inside: boolean /* cabin view */ }
 
 const unit = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
-interface Engine { guard: DynamicsCompressorNode; master: GainNode; out: BiquadFilterNode; level: GainNode; noise: AudioBuffer; low: OscillatorNode; mid: OscillatorNode; high: OscillatorNode; high2: OscillatorNode; body: BiquadFilterNode; hum: GainNode; whine: GainNode }
+interface Engine { songs: { in: AudioNode; out: GainNode }; master: GainNode; out: BiquadFilterNode; level: GainNode; noise: AudioBuffer; low: OscillatorNode; mid: OscillatorNode; high: OscillatorNode; high2: OscillatorNode; body: BiquadFilterNode; hum: GainNode; whine: GainNode }
 
 /** One of the two players: the music melts from one to the other. */
 interface Deck { el: HTMLAudioElement; gain: GainNode | null; track: Track | null; at: number }
 /** A blink of silence. Safari only lets an element play later if it already played inside a click. */
 const HUSH = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
-/** All the sound there is: a song for each place, and the car's engine made in the browser. Either one works without the other. */
+/** All the sound there is: a song for each place, the car's engine and the faint sounds of space, both made in the browser. Each one works without the others. */
 export class Audio {
-  on = true; volume = 0.8;
+  on = true; volume = 0.4;
   private decks: Deck[] = []; private live = 0;
   private ear = new Ear(); private fade = 1; private waiting = 0;
   private spot = new Map<string, number>(); private broken = new Set<string>();
   private ctx: AudioContext | null = null;
-  private n!: Engine;
-  private hidden = false; private driven = 0;
+  private n!: Engine; private far: Space | null = null;
+  private hidden = false; private nap = 0; private rising = 0; private driven = 0;
   private sent = new Map<AudioParam, number>();
 
   /** `songs` holds the music of every place; a place without a song keeps the one before it. */
@@ -28,7 +30,7 @@ export class Audio {
 
   /** Must be called from a click or key press, or the browser will not play it. The first song downloads only now. */
   start() {
-    if (!this.ctx) try { this.ctx = new AudioContext(); this.n = this.build(this.ctx); } catch { void this.ctx?.close().catch(() => {}); this.ctx = null; }
+    if (!this.ctx) try { this.ctx = new AudioContext(); this.n = this.build(this.ctx); try { this.far = new Space(this.ctx, this.n.master); } catch { this.far = null; } } catch { void this.ctx?.close().catch(() => {}); this.ctx = null; }
     if (!this.decks.length) {
       const first = this.songs[0]; this.decks = [this.deck(), this.deck()];
       this.load(this.decks[0], first); this.decks[0].at = 1;
@@ -40,6 +42,7 @@ export class Audio {
   hear(scene: Scene, dt: number) {
     const now = this.ear.update(scene, dt), [a, b] = [this.decks[this.live], this.decks[1 - this.live]];
     if (!a || !this.on || this.hidden) return;
+    this.level();
     if (this.fade < 1) {
       this.fade = Math.min(1, this.fade + dt / MELT); [a.at, b.at] = melt(this.fade); this.level();
       if (this.fade >= 1) { this.keep(b); b.el.pause(); }
@@ -71,6 +74,9 @@ export class Audio {
     this.to(n.out.frequency, r.inside ? 900 : 16000, 0.2); this.to(n.level.gain, r.inside ? 0.45 : 1, 0.2);
   }
 
+  /** Space, by the game's clock; `near` is `depth()` from `core/space.ts`. */
+  listen(time: number, near: number) { if (!this.hidden) this.far?.update(time, near, !this.audible()); }
+
   /** The turbine spinning up. */
   ignition() {
     const c = this.audible(); if (!c) return;
@@ -99,15 +105,21 @@ export class Audio {
   // --- plumbing
   private apply() {
     const c = this.ctx, a = this.decks[this.live], b = this.decks[1 - this.live];
-    this.level();
-    if (a && (!this.on || this.hidden)) { a.el.pause(); if (b.track) b.el.pause(); }
+    this.level(); clearTimeout(this.nap);
+    const silent = !this.on || this.hidden, waking = !silent && !!a?.el.paused;
+    // Going quiet: fade first, then stop
+    if (silent) { const rest = () => { if (a) { a.el.pause(); if (b.track) b.el.pause(); } if (this.hidden) void c?.suspend().catch(() => {}); }; if (c && c.state === 'running') this.nap = window.setTimeout(rest, 450); else rest(); }
     else if (a) { if (a.el.paused) void a.el.play().catch(() => {}); if (this.fade < 1 && b.el.paused) void b.el.play().catch(() => {}); }
-    if (c) { this.n.master.gain.setTargetAtTime(this.on ? this.volume : 0, c.currentTime, 0.12); void (this.hidden ? c.suspend() : c.resume()).catch(() => {}); }
+    if (c) { 
+      const t = c.currentTime, v = silent ? 0 : this.volume, m = this.n.songs.out.gain; this.n.master.gain.setTargetAtTime(v, t, 0.12);
+      if (waking) this.rising = t + 5; m.setTargetAtTime(v, t, silent ? 0.1 : t < this.rising ? 1.3 : 0.12);
+      if (!this.hidden) void c.resume().catch(() => {});
+    }
   }
   private deck(): Deck {
     const el = document.createElement('audio'); el.loop = true; el.preload = 'auto'; let gain: GainNode | null = null;
     // Through the sound graph where there is one: phones ignore an element's own volume, and quiet songs need lifting
-    if (this.ctx) try { gain = this.gain(0); this.ctx.createMediaElementSource(el).connect(gain).connect(this.n.guard); } catch { gain = null; }
+    if (this.ctx) try { gain = this.gain(0); this.ctx.createMediaElementSource(el).connect(gain).connect(this.n.songs.in); } catch { gain = null; }
     return { el, gain, track: null, at: 0 };
   }
   private load(d: Deck, t: Track) {
@@ -119,8 +131,8 @@ export class Audio {
   private keep(d: Deck) { if (d.track) this.spot.set(d.track.file, d.el.currentTime); }
   private level() {
     for (const d of this.decks) {
-      const v = d.at * (d.track?.gain ?? 0) * this.volume;
-      if (d.gain) this.to(d.gain.gain, v, 0.05); else d.el.volume = unit(v);
+      const v = d.at * (d.track?.gain ?? 0) * edge(d.el.currentTime, d.el.duration);
+      if (d.gain) this.to(d.gain.gain, v, 0.05); else d.el.volume = unit(v * this.volume);
     }
   }
   /** The context, but only when a new sound could actually be heard. */
@@ -152,12 +164,12 @@ export class Audio {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const master = this.gain(0), out = this.filter('lowpass', 16000), level = this.gain(1);
     out.connect(level).connect(master).connect(c.destination);
-    const guard = c.createDynamicsCompressor(); guard.threshold.value = -4; guard.knee.value = 3; guard.ratio.value = 16; guard.attack.value = 0.004; guard.connect(c.destination);
+    const songs = comfort(c); songs.out.gain.value = 0; songs.out.connect(c.destination);
     const low = this.osc('sawtooth', 44), mid = this.osc('triangle', 66.5), body = this.filter('lowpass', 170, 3), hum = this.gain(0);
     low.connect(body); mid.connect(body); body.connect(hum).connect(out);
     const high = this.osc('sine', 310), high2 = this.osc('sine', 467), whine = this.gain(0), soft = this.gain(0.4);
     high.connect(whine); high2.connect(soft).connect(whine); whine.connect(out);
     for (const o of [low, mid, high, high2]) o.start();
-    return { guard, master, out, level, noise, low, mid, high, high2, body, hum, whine };
+    return { songs, master, out, level, noise, low, mid, high, high2, body, hum, whine };
   }
 }

@@ -11,6 +11,7 @@ import { airAt, DISTRICT_NAMES, districtAt, type DistrictId } from './core/distr
 import { ARTS, artNear } from './core/gallery';
 import { ageAt, atHole, FINAL, LEGS, momentAt, reachOf, Rider, TOTAL, type LegId } from './core/journey';
 import { SPOTS, underSlab } from './core/places';
+import { depth } from './core/space';
 import { bumpBoards, placeBoards, readSave, readable, viewSpot } from './core/tour';
 import { profile, stops } from './data/profile';
 import { AWARD_LINE, PLACE_LINES, RADIO, TRIP_LINES, type Line } from './data/radio';
@@ -579,7 +580,7 @@ export async function boot(giveUp: () => void) {
     const white = calm ? 0 : m.white, dark = Math.max(m.dark, calm ? m.white : 0, cover); film.uTime.value = time; film.uFade.value = 1 - dark; film.uWhite.value = 0;
     const at = LEGS.findIndex((l) => l.id === m.leg), late = m.k > 0.5, a = LEGS[late ? at : Math.max(0, at - 1)].id, b2 = LEGS[late ? Math.min(LEGS.length - 1, at + 1) : at].id; tunnel.uniforms.uA.value.setRGB(...TONES[a]); tunnel.uniforms.uB.value.setRGB(...TONES[b2]); tunnel.uniforms.uMix.value = late ? white * 0.5 : 1 - white * 0.5; tunnel.set(white, back + 9, dt, camera.aspect);
     film.uShake.value = 0; film.uSpeed.value = calm ? 0 : rush * 0.8; shared.uFlash.value = 0;
-    audio.hear('trip', dt); audio.drive({ speed: 50, throttle: 0.5, boost: false, inside: false }); shots++; return true;
+    audio.hear('trip', dt); audio.listen(time, 1); audio.drive({ speed: 50, throttle: 0.5, boost: false, inside: false }); shots++; return true;
   }
 
   const by = (id: string) => dist(car.pos, SPOTS[id]) < SPOTS[id].r * 1.5;
@@ -637,7 +638,7 @@ export async function boot(giveUp: () => void) {
     const film = post.film;
     film.uTime.value = time; film.uFade.value = (1 - cover) * fade * clamp(Math.abs(dip - 0.5) * (nextCam === 'cabin' ? 5.5 : 4), 0, 1) * (calm && arrive > 0 ? clamp(1 - arrive / 0.45, 0, 1) : 1); film.uWhite.value = 0; film.uShake.value = calm ? 0 : shake;
     film.uSpeed.value = calm ? 0 : damp(film.uSpeed.value, clamp((Math.abs(car.speed) - 38) / 60 + rushed * (inCabin() ? 0.35 : 1.4), 0, 1.6), 4, dt);
-    if (mode === 'drive') audio.hear(sceneAt(car.pos.x, car.pos.z), dt);
+    if (mode === 'drive') { const s = sceneAt(car.pos.x, car.pos.z); audio.hear(s, dt); audio.listen(time, depth(car.pos.y, s, underSlab(car.pos))); }
     audio.drive({ speed: car.speed, throttle: k.throttle, boost: k.boost, inside: inCabin() }); hull = Math.min(1, hull + dt * 0.02);
     if (shots % 4 === 1 && mode === 'drive') {
       const g = auto ? { name: stops.find((s) => s.id === auto!.id)!.name } : null;

@@ -13,7 +13,10 @@ export const sceneAt = (x: number, z: number, riding = false): Scene => {
 /** Seconds in a new place before its music starts: crossing a corner should not change the song. */
 export const SETTLE = 2.5;
 /** Seconds for one song to melt into the next. */
-export const MELT = 5;
+export const MELT = 10;
+/** Seconds a song takes to fade away at its end and to come back at its start, so it never jumps when it repeats. */
+export const EDGE = 5;
+export const edge = (t: number, length: number) => { if (!(length > EDGE * 3)) return 1; const k = Math.min(1, Math.max(0, Math.min(t, length - t) / EDGE)); return Math.sin((k * Math.PI) / 2); };
 
 /** Remembers which place the ear is in; a trip starts at once. */
 export class Ear {

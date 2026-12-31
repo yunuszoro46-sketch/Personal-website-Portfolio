@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rng } from '../core/math';
+import { MERGE } from '../core/space';
 import { NOISE, NO_REFLECT, shared } from './atmosphere';
 
 /**
@@ -47,7 +48,7 @@ const feeding = () => plate(1.5, 0.95, /* glsl */ `
 
 /** Two black holes going round each other, faster and closer, until they are one. Then it begins again. */
 const merging = () => plate(1.2, 1.0, /* glsl */ `
-  p.y *= 1.45; float T = 46., x = fract(t / T + .30), near = clamp(x / .86, 0., 1.), gap = .40 * pow(max(1. - near, 0.), .42), turn = -9. * pow(max(1. - near, 0.), .55) * 2.2, one = smoothstep(.85, .87, x), after = max(x - .86, 0.) * T;
+  p.y *= 1.45; float T = ${MERGE.every.toFixed(1)}, x = fract(t / T + ${MERGE.phase}), near = clamp(x / .86, 0., 1.), gap = .40 * pow(max(1. - near, 0.), .42), turn = -9. * pow(max(1. - near, 0.), .55) * 2.2, one = smoothstep(.85, .87, x), after = max(x - .86, 0.) * T;
   vec2 o = vec2(cos(turn), sin(turn)) * gap; float r = length(p), an = atan(p.y, p.x);
   // Space itself carries the waves away
   float wave = sin(an * 2. + r * 34. - turn * 2.) * exp(-r * 1.9) * smoothstep(gap + .10, gap + .34, r); c += vec3(.16,.62,1.15) * pow(max(wave, 0.), 3.) * (.25 + near * near * 1.6) * (1. - one) * .75;

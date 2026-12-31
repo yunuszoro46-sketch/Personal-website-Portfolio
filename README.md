@@ -45,7 +45,7 @@ Every fact on the site is in `src/data/profile.ts`. Edit it there and the billbo
 - `src/core` holds the city layout, districts, traffic, flight, autopilot and progress. It has no graphics code, gives the same result every time, and is what the tests cover.
 - `src/world` draws it with Three.js. Nearly everything is generated in code: buildings, signs, car, rain and hologram. The picture files are the photo, the paintings, the award, the project screenshots and one precomputed fractal.
 - The black hole traces light around a non-rotating (Schwarzschild) black hole once at load, then animates the gas disc on top of those paths.
-- `src/audio` plays one song per place and fades between them. Each downloads only when you first get there. Artists and licences are listed in `src/data/profile.ts` and at the foot of the plain page: all are CC BY 4.0 except "Resonance", which belongs to HOME. The engine is the only other sound and is made in the browser.
+- `src/audio` plays one song per place and fades between them. Each downloads only when you first get there. Artists and licences are listed in `src/data/profile.ts` and at the foot of the plain page: all are CC BY 4.0 except "Resonance", which belongs to HOME. The engine and the quiet sounds of space (a black hole's hum, a pulsar, two black holes merging, whistlers) are made in the browser: `src/audio/space.ts`, timed by `src/core/space.ts`.
 - The dashboard is drawn over the finished street picture. A depth mask stops the city being drawn behind it, and the raindrops on the glass bend the real street.
 - The radio lines are in `src/data/radio.ts`; the places you hear them are in `src/core/places.ts`.
 - Resolution follows the frame rate, so slower machines get a softer picture instead of a slower one.

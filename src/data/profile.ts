@@ -67,7 +67,7 @@ export const profile = {
   ] as Link[],
   /** The first one plays first, and in every place without a song of its own. */
   music: [
-    { title: 'Resonance', artist: 'HOME', url: 'https://midwestcollective.bandcamp.com/track/resonance', file: './audio/resonance.mp3', gain: 0.75, scenes: ['boulevard'] },
+    { title: 'Resonance', artist: 'HOME', url: 'https://midwestcollective.bandcamp.com/track/resonance', file: './audio/resonance.mp3', gain: 0.6, scenes: ['boulevard'] },
     { title: 'Moonlight', artist: 'Scott Buckley', url: 'https://www.scottbuckley.com.au', licence: CC, file: './audio/moonlight.mp3', gain: 1, scenes: ['memory'] },
     { title: 'Send for the Horses', artist: 'Kevin MacLeod', url: 'https://incompetech.com', licence: CC, file: './audio/send-for-the-horses.mp3', gain: 1.15, scenes: ['machine'] },
     { title: 'Ethernight Club', artist: 'Kevin MacLeod', url: 'https://incompetech.com', licence: CC, file: './audio/ethernight-club.mp3', gain: 0.85, scenes: ['underground'] },

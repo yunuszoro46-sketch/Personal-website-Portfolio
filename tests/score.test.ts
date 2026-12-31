@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Ear, melt, SCENES, sceneAt, SETTLE } from '../src/core/score';
+import { Ear, melt, edge, SCENES, sceneAt, SETTLE } from '../src/core/score';
 import { profile } from '../src/data/profile';
 
 describe('music', () => {
@@ -18,4 +18,11 @@ describe('music', () => {
     expect(e.update('trip', 0.01)).toBe('trip');
   });
   it('keeps the same power through a change', () => { for (let k = 0; k <= 1; k += 0.1) { const [a, b] = melt(k); expect(a * a + b * b).toBeCloseTo(1); } });
+});
+
+describe('a song that repeats', () => {
+  it('fades out at its end and in at its start, and is full in between', () => {
+    expect(edge(0, 200)).toBe(0); expect(edge(200, 200)).toBeCloseTo(0); expect(edge(100, 200)).toBe(1); expect(edge(2, 200)).toBeCloseTo(edge(198, 200));
+    expect(edge(3, NaN)).toBe(1);
+  });
 });
