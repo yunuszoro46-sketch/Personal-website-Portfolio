@@ -1,3 +1,4 @@
+import { FLAT } from './planet';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FUNNEL, HALL, LAND, LEGS, pathOf, type LegId } from '../core/journey';
@@ -9,7 +10,7 @@ import { threadShip } from './dream';
 import { solid, STAND } from './figures';
 
 /** Five worlds inside the black hole. Loaded only when somebody comes near it. The road through them is `core/journey.ts`. */
-const VERT = /* glsl */ `varying vec3 vWp, vN, vLp; varying vec2 vUv; void main(){ vUv = uv; vLp = position; vec4 p = vec4(position, 1.); vec3 n = normal;
+const VERT = /* glsl */ `${FLAT}varying vec3 vWp, vN, vLp; varying vec2 vUv; void main(){ vUv = uv; vLp = position; vec4 p = vec4(position, 1.); vec3 n = normal;
   #ifdef USE_INSTANCING
     p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
   #endif

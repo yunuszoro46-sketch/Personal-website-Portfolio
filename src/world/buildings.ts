@@ -1,29 +1,14 @@
 import * as THREE from 'three';
-import { rng } from '../core/math';
 import type { Box, City } from '../core/city';
+import { MAZE_RECT } from '../core/maze';
 import { CODE, HAZE, NOISE, shared } from './atmosphere';
 
-/** Scenery outside the playable city: the far skyline, open where the desert and the coast begin. */
-function backdrop(): Box[] {
-  const r = rng(77), out: Box[] = [];
-  for (let k = 0; k < 520; k++) {
-    const a = r() * Math.PI * 2, rad = 850 + r() * 900;
-    const x = Math.sin(a) * rad, z = Math.cos(a) * rad;
-    if (Math.abs(x) < 330 && z < 0) continue;
-    if (Math.abs(x) < 90) continue;
-    if (x > 700 && z > -420 && z < 860) continue; // the desert
-    if (z > 700 && x < 560 && (x > -760 || z > 900)) continue; // the coast and the open sea
-    if (x < -700 && x > -1030 && Math.abs(z + 144) < 120) { r(); r(); r(); r(); r(); r(); r(); continue; } // the library
-    const w = 40 + r() * 70, h = 70 + r() * r() * 420, style = r() < 0.4 ? 4 : r() < 0.5 ? 2 : 0;
-    out.push({ x, z, w, d: 40 + r() * 70, y0: 0, y1: h * 0.7, seed: r(), style, solid: false });
-    out.push({ x, z, w: w * 0.6, d: w * 0.6, y0: h * 0.7, y1: h, seed: r(), style, solid: false });
-  }
-  return out;
-}
+/** The shape of light nearest to the visitor, which shines on the walls around it: where it is, how strong, what colour. */
+export const lantern = { uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(0, 0, 0) } };
 
 export function makeBuildings(city: City): THREE.Group {
   // Nearest to the boulevard first, so hidden walls fail the depth test
-  const boxes = [...city.boxes, ...backdrop()].sort((a, b) => Math.abs(a.x) + Math.abs(a.z) * 0.1 - Math.abs(b.x) - Math.abs(b.z) * 0.1);
+  const boxes = [...city.boxes, ...city.outer].sort((a, b) => Math.abs(a.x) + Math.abs(a.z) * 0.1 - Math.abs(b.x) - Math.abs(b.z) * 0.1);
   const material = facade(), group = new THREE.Group();
   const drum = new THREE.CylinderGeometry(0.5, 0.5, 1, 36);
   for (const [list, base] of [[boxes.filter((b) => !b.round), new THREE.BoxGeometry(1, 1, 1)], [boxes.filter((b) => b.round), drum]] as [Box[], THREE.BufferGeometry][]) {
@@ -51,7 +36,7 @@ export function makeBuildings(city: City): THREE.Group {
 /** One material for every wall in the city: shops, homes, offices, concrete, metal, pyramids. */
 function facade(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...shared },
+    uniforms: { ...shared, ...lantern },
     vertexShader: /* glsl */ `
       attribute vec3 iPos, iSize; attribute vec4 iData;
       /* centroid: without it a wall seen edge-on reads past its own border and returns infinity */
@@ -62,8 +47,15 @@ function facade(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       centroid varying vec3 vWp, vL; varying vec3 vN, vS; varying vec4 vD;
-      uniform float uTime;
+      uniform float uTime; uniform vec4 uLamp; uniform vec3 uLampC;
       ${NOISE}${HAZE}${CODE}
+      /* The Labyrinth has its own light, and its colour drifts from one part of it to the next. */
+      const vec4 MAZE = vec4(${[MAZE_RECT.x0, MAZE_RECT.z0, MAZE_RECT.x1, MAZE_RECT.z1].map((n) => n.toFixed(1)).join(', ')});
+      float mazeAt(vec2 p){ vec2 a = smoothstep(MAZE.xy - 24., MAZE.xy - 8., p) * smoothstep(MAZE.zw + 24., MAZE.zw + 8., p); return a.x * a.y; }
+      vec3 mazeInk(vec2 p){
+        float a = vnoise(p * .0042 + 3.), b = vnoise(p * .0036 + 41.);
+        return mix(mix(vec3(.05,.62,.80), vec3(.10,.80,.36), smoothstep(.35, .62, a)), mix(vec3(1.,.42,.10), vec3(.92,.12,.13), smoothstep(.45, .72, a)), smoothstep(.42, .60, b));
+      }
       /* Mostly warm rooms, some daylight tubes, a rare cyan. */
       vec3 lamp(float h){
         vec3 c = mix(vec3(1.,.47,.15), vec3(1.,.70,.38), fract(h*7.));
@@ -80,18 +72,23 @@ function facade(): THREE.ShaderMaterial {
         vec3 T = round_ ? normalize(vec3(-n.z, 0., n.x)) : abs(n.x) > .5 ? vec3(0,0,1) : vec3(1,0,0);
         float u = round_ ? atan(n.z, n.x) * vS.x * .5 : dot(vL, T), halfW = round_ ? vS.x * 1.5708 : dot(vS, T) * .5;
         float v = vWp.y, face = round_ ? 1. : n.x * 3. + n.z * 7.;
-        vec4 zone = zones(vWp);
+        vec4 zone = zones(vWp); float maze_ = mazeAt(vWp.xz);
 
         // Concrete: grime, streaks
         float g = vnoise(vec2(u + seed*90., v) * .16) * .6 + vnoise(vec2(u + seed*70., v) * .61) * .4;
         float streak = vnoise(vec2((u + seed*40.) * 1.3, v * .05));
-        vec3 wall = mix(vec3(.007,.0085,.011), vec3(.028,.029,.031), g * .7 + streak * .3);
+        // What it is built of: dark panels, raw concrete, tile, or oxidised metal, each with its own stains
+        float stuff = fract(seed * 83.);
+        vec3 raw = stuff < .34 ? vec3(.030,.034,.038) : stuff < .66 ? vec3(.058,.055,.050) : stuff < .86 ? vec3(.046,.036,.030) : vec3(.030,.042,.042);
+        float drip = smoothstep(.35, .85, streak) * smoothstep(.2, .8, vnoise(vec2(u * .21 + seed * 9., v * .021)));
+        float fine_ = dist < 90. ? (vnoise(vec2(u, v) * 7.3 + seed) - .5) * .30 * smoothstep(90., 20., dist) : 0.;
+        vec3 wall = raw * (.42 + .75 * g + fine_) * (1. - .55 * drip);
         if(style > .5 && style < 1.5) wall *= .5;
         if(zone.x > .5 && style < .5) wall *= mix(vec3(1.3,.95,.72), vec3(.9,1.,1.05), step(.6, fract(seed * 19.)));
         vec3 col = wall * (.06 + 2.4 * hazeColor(vec3(n.x, .12, n.z)));
         // Light spilling up from the street
         vec3 spill = streetGlow(vWp);
-        col += (wall + .004) * spill * (2.4 * exp(-v / 9.) + .16 * exp(-v / 48.));
+        col += (wall * .8 + .002) * spill * (2.0 * exp(-v / 8.) + .22 * exp(-v / 46.));
         // A few towers have floodlights at the foot, raking up between the piers
         float pier = abs(fract((u + halfW) / 6.2) - .5) * 2.;
         float flood = exp(-max(v - 9., 0.) / 26.) * (.15 + pow(pier, 5.) * 1.4) * step(.72, fract(seed * 57.)) * smoothstep(560., 60., abs(vWp.x)) * (1. - zone.z);
@@ -166,11 +163,23 @@ function facade(): THREE.ShaderMaterial {
           vec2 hi = glassy ? vec2(.90,.78) : type < .3 ? vec2(.84,.70) : type < .6 ? vec2(.70,.74) : vec2(.72,.70);
           vec2 aa = fw * .7 + .004;
           vec2 e = smoothstep(lo - aa, lo + aa, f) * (1. - smoothstep(hi - aa, hi + aa, f));
-          float win = e.x * e.y;
+          float win = e.x * e.y, close_ = smoothstep(150., 70., dist), face_ = max(dot(V, -n), .06), bar = 0.;
+          vec2 slope = vec2(dot(V, T), V.y) / face_, pane = f; float side = 0., sill = 0., head_ = 0.;
+          if(close_ > 0. && !pyr){
+            // The glass sits back in the wall: follow the eye through the opening, and see where it meets the reveal
+            float deep_ = glassy ? .16 : .42; pane = f + slope * deep_ / cell * close_;
+            vec2 bb = (min(cell.x, cell.y) * .02 + .02) / cell, in0 = smoothstep(lo - aa, lo + aa, pane), in1 = 1. - smoothstep(hi - aa, hi + aa, pane);
+            side = 1. - in0.x * in1.x; sill = 1. - in0.y; head_ = 1. - in1.y;
+            // Frames, one upright bar in the wide ones
+            vec2 q0 = smoothstep(lo + bb, lo + bb + aa, pane), q1 = 1. - smoothstep(hi - bb - aa, hi - bb, pane); bar = 1. - q0.x * q0.y * q1.x * q1.y;
+            float w = (hi.x - lo.x) * cell.x; if(w > 1.5) bar = max(bar, smoothstep(bb.x * .5 + aa.x, bb.x * .5, abs(pane.x - (lo.x + hi.x) * .5)));
+            bar *= close_ * (1. - lod);
+          }
           float h = hash2(id + seed * 731. + face);
           float bandy = hash2(vec2(id.y, seed * 91. + face));
           // Lights gather on a few floors and leave the rest of the tower dark
-          float busy = pyr ? .34 : mix(.008, .20, pow(vnoise(vec2(id.x*.13, id.y*.22) + seed*50.), 3.)) + step(.955, bandy) * (glassy ? .34 : .20);
+          float busy = pyr ? .34 : mix(.030, .46, pow(vnoise(vec2(id.x*.13, id.y*.22) + seed*50.), 2.6)) * (.45 + 1.1 * fract(seed * 7.7)) + step(.94, bandy) * (glassy ? .42 : .26);
+          busy *= 1. + 1.6 * maze_;
           busy *= 1. - .3 * zone.z - .55 * zone.y;
           float on = step(h, busy);
           float hh = hash2(id * 1.7 + seed * 37.);
@@ -182,7 +191,7 @@ function facade(): THREE.ShaderMaterial {
           if(dist < 170. && win > .01 && on > .5){
             // Rooms with real depth: trace the view ray into a box behind the glass
             vec3 rd = vec3(dot(V, T) / cell.x, V.y / cell.y, max(dot(V, -n), .02) / 4.6);
-            vec3 ro = vec3(f, 0.);
+            vec3 ro = vec3(pane, 0.);
             vec3 tt = (step(0., rd) - ro) / (rd + sign(rd) * 1e-5 + 1e-6);
             float t = min(min(tt.x, tt.y), tt.z);
             vec3 q = ro + rd * t;
@@ -203,7 +212,20 @@ function facade(): THREE.ShaderMaterial {
           vec3 R = reflect(V, n);
           float fres = pow(max(1. - abs(dot(V, n)), 0.), 4.);
           vec3 glass = vec3(.0015,.0028,.004) + hazeColor(R) * (.06 + .75 * fres);
-          vec3 near_ = mix(col, mix(glass, room + glass * .4, on), win);
+          // The wall between the windows: floors cast in one piece, piers standing proud, a sill that throws a line of shadow and drips below
+          if(!pyr && close_ > 0.){
+            float k = close_ * (1. - lod); vec2 mid = (lo + hi) * .5;
+            float pierK = smoothstep(.045, .02, min(f.x, 1. - f.x)), floorK = smoothstep(.05, .035, f.y), under = smoothstep(lo.y - .14, lo.y - .02, f.y) * step(f.y, lo.y) * step(lo.x - .03, f.x) * step(f.x, hi.x + .03);
+            float lip = smoothstep(.035, .02, abs(f.y - lo.y + .025)) * step(lo.x - .04, f.x) * step(f.x, hi.x + .04);
+            col *= 1. + k * (.35 * pierK - .5 * floorK + 1.1 * lip - .35 * under);
+            float rust = smoothstep(.02, .0, abs(f.x - lo.x - .02)) + smoothstep(.02, .0, abs(f.x - hi.x + .02)); col *= 1. - .35 * k * rust * step(f.y, lo.y) * smoothstep(0., lo.y, f.y);
+          }
+          vec3 pane_ = mix(glass, room + glass * .4, on);
+          pane_ = mix(pane_, wall * (.10 + spill * exp(-v / 12.)) + lc * power * on * .03, bar);
+          // The reveal catches the light of the room it belongs to
+          vec3 reveal = col * mix(.42, 1.25, sill) * (1. - .55 * head_) + wall * lc * power * on * (1.6 + 2.2 * sill);
+          pane_ = mix(pane_, reveal, clamp(side + sill + head_, 0., 1.) * close_);
+          vec3 near_ = mix(col, pane_, win);
           // Far away the grid would shimmer, so blend to its average brightness
           vec3 far_ = mix(col, lc * busy * .30 + glass * .35, .42);
           col = mix(near_, far_, lod);
@@ -230,6 +252,19 @@ function facade(): THREE.ShaderMaterial {
           vec3 tube = k < .45 ? vec3(.10,.90,.34) : k < .68 ? vec3(.66,.95,.16) : k < .88 ? vec3(.08,.80,.74) : vec3(.12,.62,.95);
           float near_ = exp(-abs(halfW - abs(u) - .7) * .9) * .05, pulse = hash2(vec2(floor_, seed * 5.)) > .93 ? step(.3, hash1(floor(uTime * 11.) + floor_)) : 1.;
           col += tube * (max(edge, ring) * pulse * 1.5 + near_) * zone.z;
+        }
+        // The Labyrinth: light rises from the water, runs along the walls in thin lines, and falls on them from whatever hangs ahead
+        if(maze_ > .01){
+          vec3 ink = mazeInk(vWp.xz); float grain = .55 + .9 * g;
+          col += ink * maze_ * grain * (.075 * exp(-v / 13.) + .026 * exp(-v / 62.)) * (roof ? .3 : 1.);
+          if(!roof){
+            float w = abs(n.x) > .5 ? vWp.z : vWp.x, sv = fwidth(v), id = floor(v / 34.), y = mod(v, 34.) - 6.5, own = hash2(vec2(id, seed * 17.));
+            float on = id < .5 ? 1. : step(.52, own), wide = max(.13, sv * .7), line = smoothstep(wide + sv, wide, abs(y)) * (.13 / wide) * on;
+            float run = fract(w / 96. * (own > .5 ? 1. : -1.) - uTime * .14 + own * 3.), pulse = pow(run, 9.);
+            col += ink * maze_ * (line * (.55 + 3.4 * pulse) + on * exp(-abs(y) * .55) * (.035 + .16 * pulse)) * exp(-v / 150.);
+          }
+          vec3 to = uLamp.xyz - vWp; float ld = length(to);
+          if(uLamp.w > .001) col += uLampC * uLamp.w * maze_ * grain * (.25 + .75 * max(dot(to / ld, n), 0.)) / (1. + ld * ld / 700.) * .2;
         }
         // The underground: walls lose their surface and the code shows through
         float code = roof ? 0. : dissolve(vWp);

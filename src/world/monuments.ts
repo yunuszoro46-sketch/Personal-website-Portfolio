@@ -75,5 +75,5 @@ function tears(light: boolean) {
 
 export function makeMonuments(light: boolean) {
   const group = new THREE.Group(), i = isle(), t = tears(light), h = heads(); group.add(i.g, t.g, h);
-  return { group, update(dt: number, time: number, cam: THREE.Vector3, near: (id: string) => boolean) { i.friend.update(dt, time, near('astronomer')); t.update(dt, time, near('tears')); h.position.set(cam.x * .62, 0, cam.z * .62); } };
+  return { group, update(dt: number, time: number, near: (id: string) => boolean) { i.friend.update(dt, time, near('astronomer')); t.update(dt, time, near('tears')); } };
 }

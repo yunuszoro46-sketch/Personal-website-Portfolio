@@ -12,7 +12,7 @@ import { makeAward } from './award';
 export const FACES: Record<string, string> = {
   // The flood is over the board, and falls as help comes near
   rokkha: `
-    float level = mix(-.08, .47, wild) + sin(uTime * .35) * .03 * wild + (sin(uv.x * 17. + uTime * 1.4) * .009 + sin(uv.x * 41. - uTime * 2.3) * .004) * wild;
+    float level = mix(-.08, .39, wild) + sin(uTime * .35) * .03 * wild + (sin(uv.x * 17. + uTime * 1.4) * .009 + sin(uv.x * 41. - uTime * 2.3) * .004) * wild;
     float under = smoothstep(.004, -.004, uv.y - level), deep = max(level - uv.y, 0.);
     vec2 w = vec2(vnoise(uv * vec2(9., 22.) + vec2(uTime * .5, -uTime * .3)), vnoise(uv * vec2(12., 26.) - uTime * .4)) - .5;
     c = tex(uv + w * .035 * under);
@@ -21,7 +21,7 @@ export const FACES: Record<string, string> = {
   // Entry codes: the picture is a pass that has to be scanned
   club: `
     vec2 cell = floor(uv * vec2(32., 20.)); float scan = fract(uTime * .16) * 1.5 - .25;
-    float kept = step(hash2(cell + floor(uTime * .5)), wild * .62) * smoothstep(.46, .60, uv.x);
+    float kept = step(hash2(cell + floor(uTime * .5)), wild * .62) * smoothstep(.70, .74, uv.x);
     c = tex(uv); c = mix(c, vec3(step(.5, hash2(cell + 3.))) * vec3(.95,.90,.80), kept);
     c += vec3(1.,.55,.30) * (smoothstep(.006, 0., abs(uv.x - scan)) * 1.6 + smoothstep(.14, 0., scan - uv.x) * step(uv.x, scan) * .22) * wild;`,
   // Twelve shops, one generator: some windows are always dark until you arrive
@@ -29,12 +29,12 @@ export const FACES: Record<string, string> = {
     vec2 cell = floor(uv * vec2(4., 3.)); float n = cell.x + cell.y * 4., turn = floor(uTime / 2.6 + n * .083);
     float on = step(.40, hash1(n * 7.3 + turn * 3.1)), blink = step(.5, hash1(floor(uTime * 26.) + n)), t0 = fract(uTime / 2.6 + n * .083);
     on = mix(on * (t0 < .10 ? blink : 1.), 1., smoothstep(n / 14., n / 14. + .1, 1. - wild));
-    c = tex(uv) * mix(vec3(.035,.045,.06), vec3(1.), on);`,
+    c = tex(uv) * mix(vec3(.10,.12,.16), vec3(1.), on);`,
   // An old photograph that gets its colour back
   about: `
     vec2 q = uv + vec2(0., (hash1(floor(uTime * 12.)) - .5) * .006 * wild); c = tex(q);
     float g = dot(c, vec3(.3,.6,.1)), burn = smoothstep(.45, .8, fbm(uv * 3. + floor(uTime * .4) * 7.) + length(uv - .5) * .35);
-    c = mix(c, g * vec3(1.05,.72,.42) + vec3(.05,.022,.008) + burn * vec3(.5,.18,.04) * .5, wild * .92);
+    c = mix(c, g * vec3(1.05,.72,.42) + vec3(.012,.006,.003) + burn * vec3(.5,.18,.04) * .08, wild * .7);
     c *= 1. - wild * .35 * step(.9985, hash1(floor(uv.x * 500.) + floor(uTime * 9.)));`,
   // Mechanical slats that turn over one after another
   skills: `
@@ -51,7 +51,7 @@ export const FACES: Record<string, string> = {
   projectx: `
     c = tex(uv); vec2 q = uv * vec2(3.2, 2.) + vec2(uTime * .10, uTime * .03); float cloud = smoothstep(.40, .62, fbm(q) + .12 * wild) * wild;
     float bolt = step(.93, hash1(floor(uTime * 7.))) * step(.5, hash1(floor(uTime * .7)));
-    c = mix(c, vec3(.012,.026,.022) + vec3(.35,.55,.5) * bolt * fbm(q * 3.), cloud * .93);`,
+    c = mix(c, vec3(.012,.026,.022) + vec3(.35,.55,.5) * bolt * fbm(q * 3.) * .7, cloud * .62);`,
   // A drawing until the three checks have passed, then the built thing
   teammate: `
     float row = floor((1. - uv.y) * 3.), ok = smoothstep(row * .28 + .1, row * .28 + .34, 1. - wild); c = tex(uv); vec2 e = vec2(.0022, .0035);

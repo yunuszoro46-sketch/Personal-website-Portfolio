@@ -1,6 +1,7 @@
 import { LIMIT } from './city';
 import { airAt, type DistrictId } from './districts';
 import { clamp } from './math';
+import { openSea } from './planet';
 
 /** How long one round of boulevard weather lasts, in seconds. Mostly clear, with one passing shower. */
 export const CYCLE = 300;
@@ -37,6 +38,6 @@ export function skyOf(id: DistrictId, t: number): Sky {
  */
 export interface Season { leaf: number; bloom: number; fly: number; sand: number }
 export function seasonAt(x: number, z: number): Season {
-  const a = airAt(x, z), far = (v: number) => { const k = clamp((v - LIMIT + 60) / 160, 0, 1); return k * k * (3 - 2 * k); }, sand = far(x), bloom = far(z) * (1 - sand);
-  return { leaf: a.memory, bloom, sand, fly: Math.max(0, a.skyline - sand - bloom) };
+  const land = 1 - openSea(x, z), a = airAt(x, z), far = (v: number) => { const k = clamp((v - LIMIT + 60) / 160, 0, 1); return k * k * (3 - 2 * k); }, sand = far(x), bloom = far(z) * (1 - sand);
+  return { leaf: a.memory, bloom: bloom * land, sand: sand * land, fly: Math.max(0, a.skyline - sand - bloom) * land };
 }

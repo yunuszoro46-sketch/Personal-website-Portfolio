@@ -1,5 +1,7 @@
 import { clearPath, collide, type City } from './city';
 import { clamp, damp, lerp, wrapAngle, type V3 } from './math';
+import { swift } from './planet';
+import { unbend } from './bent';
 import { ceilingAt, keepIn, landAt, splash, stones } from './outland';
 
 /** All inputs run from -1 to 1. Let go of everything and the car hovers in place. */
@@ -22,7 +24,7 @@ export const heading = (yaw: number): V3 => ({ x: Math.sin(yaw), y: 0, z: -Math.
 export interface StepResult { hit: V3 | null; edge: boolean }
 
 export function stepCar(c: Car, k: Controls, city: City, dt: number): StepResult {
-  const top = k.throttle > 0 ? (k.boost ? BOOST : CRUISE) : REVERSE;
+  const top = k.throttle > 0 ? (k.boost ? BOOST * swift(c.pos) : CRUISE) : REVERSE;
   const before = c.speed, road = grounded(c);
   // The pedal eases in, so speed changes start and end softly
   c.push = damp(c.push, clamp(k.throttle, -1, 1) * top, 4.5, dt);
@@ -50,7 +52,7 @@ export function stepCar(c: Car, k: Controls, city: City, dt: number): StepResult
     c.pos.x += f.x * c.speed * s; c.pos.y += c.climb * s; c.pos.z += f.z * c.speed * s;
     // Where two walls meet, leaving one can mean entering the other
     for (let t = 0; t < 3; t++) { const h = collide(city, c.pos, RADIUS); if (!h) break; hit = h; }
-    hit = splash(c.pos, RADIUS) ?? stones(c.pos, RADIUS) ?? hit;
+    hit = splash(c.pos, RADIUS) ?? stones(c.pos, RADIUS) ?? unbend(c.pos, RADIUS) ?? hit;
   }
   if (hit?.y === -1) c.climb = Math.min(c.climb, 0);
   if (hit && hit.y === 0) {
@@ -73,11 +75,12 @@ export function driveTo(c: Car, aim: V3, left: number): Controls {
   const straight = clamp(1 - Math.abs(err) / 0.9, 0, 1);
   const near = Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z);
   const boost = left > 170 && near > 120 && Math.abs(err) < 0.12;
+  const most = boost ? BOOST * swift(c.pos) : CRUISE;
   // Slow down for the next corner and for the stop; brake when the road bends away
-  const want = Math.min(boost ? BOOST : CRUISE, 12 + near * 0.55, 5 + left * 0.75) * straight;
+  const want = Math.min(most, 12 + near * 0.55, 5 + left * 0.75) * straight;
   return {
     steer: clamp(err * 2.4 - c.yawRate * 0.3, -1, 1),
-    throttle: want < c.speed - 6 ? -0.6 : clamp(want / (boost ? BOOST : CRUISE), 0, 1),
+    throttle: want < c.speed - 6 ? -0.6 : clamp(want / most, 0, 1),
     lift: clamp((aim.y - c.pos.y) * 0.12, -1, 1),
     boost,
   };

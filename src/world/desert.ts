@@ -1,3 +1,4 @@
+import { CENTRE, fromCentre, SAND } from '../core/planet';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../core/math';
@@ -14,11 +15,11 @@ const solid = (body: string, uniforms: Record<string, THREE.IUniform> = {}, side
 const max = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
 const at = (m: THREE.Object3D, x: number, y: number, z: number) => { m.position.set(x, y, z); return m; };
 
-function sand(light: boolean): THREE.Mesh {
+function sand(light: boolean): THREE.Group {
   const W = 2600, D = 2100, nx = light ? 150 : 300, nz = light ? 120 : 240, g = new THREE.PlaneGeometry(W, D, nx, nz).rotateX(-Math.PI / 2).translate(766 + W / 2, 0, 215), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, dune(p.getX(i), p.getZ(i)) - (p.getX(i) < 775 ? 1.2 : -0.12));
   g.computeVertexNormals();
-  return new THREE.Mesh(g, solid(`void main(){
+  const out = new THREE.Group(), m = solid(`void main(){
     float L = distance(vWp, cameraPosition), near = smoothstep(260., 10., L); vec3 N = normalize(vN);
     float rip = sin(vWp.x * 1.5 + sin(vWp.z * .21) * 2.4 + vnoise(vWp.xz * .11) * 7.); N = normalize(N + vec3(rip * .10, 0., rip * .03) * near + vec3(vnoise(vWp.xz * 2.) - .5, 0., vnoise(vWp.zx * 2.) - .5) * .12 * near);
     vec3 S = normalize(vec3(.92, .30, -.26)), V = normalize(cameraPosition - vWp); float sun = max(dot(N, S), 0.), back = pow(max(1. - max(dot(N, V), 0.), 0.), 3.);
@@ -27,7 +28,20 @@ function sand(light: boolean): THREE.Mesh {
     // Gold light along the foot of the lit pyramid, and lines of light that cross the sand to it
     vec2 q = abs(vWp.xz - vec2(${PYRAMIDS[1].x}., ${PYRAMIDS[1].z}.)); float e = max(q.x, q.y) - ${PYRAMIDS[1].r}.; c += vec3(1.,.55,.16) * exp(-abs(e - 4.) * .10) * .42 * (.4 + .6 * vnoise(vWp.xz * .3));
     vec2 r = abs(vWp.xz - vec2(${PYRAMIDS[0].x}., ${PYRAMIDS[0].z}.)); float e2 = max(r.x, r.y) - ${PYRAMIDS[0].r}.; c += vec3(.16,.50,1.) * exp(-max(e2, 0.) * .02) * .22;
-    c = mix(vec3(.004,.006,.009), c, smoothstep(768., 850., vWp.x)); gl_FragColor = vec4(thin(c, vWp, .00042), 1.); }`));
+    c = mix(vec3(.004,.006,.009), c, smoothstep(768., 850., vWp.x)); gl_FragColor = vec4(thin(c, vWp, .00042), 1.); }`); out.add(new THREE.Mesh(g, m));
+  // Everything beyond, in tiles that are left out one by one when they are behind you; up to where the sand goes under the sea
+  const T = 784, X0 = 766, Z0 = -6272;
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 17; j++) {
+    const x0 = X0 + i * T, z0 = Z0 + j * T, k = light ? 20 : 28, inside = (x: number, z: number, m: number) => x < 766 + W - m && z > 215 - D / 2 + m && z < 215 + D / 2 - m;
+    if (fromCentre(Math.min(Math.max(CENTRE.x, x0), x0 + T), Math.min(Math.max(CENTRE.z, z0), z0 + T)) > SAND[1] + 60) continue;
+    const idx: number[] = [], pos: number[] = [], s = T / k;
+    for (let b = 0; b <= k; b++) for (let a = 0; a <= k; a++) { const x = x0 + a * s, z = z0 + b * s; pos.push(x, dune(x, z) + (x < 775 ? -1.2 : 0.12) - (inside(x, z, -1) ? 4 : 0), z); }
+    for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) { const x = x0 + a * s, z = z0 + b * s; if ([[x, z], [x + s, z], [x, z + s], [x + s, z + s]].every(([u, v]) => inside(u, v, s))) continue; const n = b * (k + 1) + a; idx.push(n, n + k + 1, n + 1, n + 1, n + k + 1, n + k + 2); }
+    if (!idx.length) continue; const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); t.setIndex(idx);
+    const h = 6, nrm: number[] = []; for (let q = 0; q < pos.length; q += 3) { const x = pos[q], z = pos[q + 2], v = new THREE.Vector3(dune(x - h, z) - dune(x + h, z), 2 * h, dune(x, z - h) - dune(x, z + h)).normalize(); nrm.push(v.x, v.y, v.z); }
+    t.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); out.add(new THREE.Mesh(t, m));
+  }
+  return out;
 }
 
 const pyramid = (p: Pyramid) => { const g = new THREE.BufferGeometry(), a = p.r, h = p.h, v: number[] = [], n: number[] = [], u: number[] = [], l = Math.hypot(a, h);
@@ -110,9 +124,7 @@ function diamond(): THREE.Group {
   g.position.set(d.x, d.y, d.z); g.rotation.y = 0.5; g.name = 'diamond'; return g;
 }
 
-/** Lying across the way to the blue pyramid: my own sphinx, black metal with a gold edge. Faces +x before it is turned. */
-function sphinx(light: boolean): THREE.Group {
-  const f = (x: number, y: number, z: number) => { const s = Math.abs(z);
+export const sphinxBody = (x: number, y: number, z: number) => { const s = Math.abs(z);
     let d = smax(limb(x, y, z, [-26, 9, 0], [10, 11, 0], 10.5, 10), -y, 1); d = smin(d, ball(x - 11, y - 14, z, 9, 13, 10.5), 7); d = smin(d, ball(x + 25, y - 10, s - 7, 12, 11.5, 6), 5); // back, chest, haunches
     d = smin(d, limb(x, y, s, [-26, 3.4, 13], [-8, 2.8, 15.5], 3.8, 2.9), 2.5); d = smin(d, limb(x, y, s, [12, 7, 8], [15, 3.4, 8], 5, 4), 4); d = smin(d, smax(limb(x, y, s, [12, 3.4, 8], [40, 2.8, 8], 3.7, 3.1), -y, 0.5), 2); // legs, long paws
     for (const t of [-2, 0, 2]) d = smin(d, ball(x - 42, y - 2.2, s - 8 - t, 2.6, 2.1, 1.15), 0.5);
@@ -126,7 +138,9 @@ function sphinx(light: boolean): THREE.Group {
     h = smax(h, -ball(x - 19.6, y - 37.6, s - 1.95, 1.05, 0.95, 1.3), 0.8); h = smin(h, ball(x - 18.5, y - 37.6, s - 1.95, 0.75, 0.62, 1.05), 0.12); // eyes
     h = smin(h, ball(x - 19.6, y - 33.1, z, 0.85, 0.42, 1.45), 0.35); h = smin(h, ball(x - 19.5, y - 32.35, z, 0.8, 0.45, 1.15), 0.3); h = smin(h, limb(x, y, z, [18.6, 30.2, 0], [19.6, 24.5, 0], 0.8, 1.05), 0.4);
     d = smin(d, h, 0.35); d = smin(d, limb(x, y, z, [16.6, 42.4, 0], [19, 45.2, 0], 0.85, 0.55), 0.8); return d; };
-  const fine = sculpt((x, y, z) => f(x, y, z), [-46, -1.5, -22], [47, 47, 22], light ? 1 : 0.62), S = 1.25;
+/** Lying across the way to the blue pyramid: my own sphinx, black metal with a gold edge. Faces +x before it is turned. */
+function sphinx(light: boolean): THREE.Group {
+  const fine = sculpt(sphinxBody, [-46, -1.5, -22], [47, 47, 22], light ? 1 : 0.62), S = 1.25;
   const m = new THREE.Mesh(fine, solid(`void main(){ vec3 V = normalize(cameraPosition - vWp), N = normalize(mat3(${(-Math.cos(SPHINX.yaw)).toFixed(4)}, 0., ${Math.sin(SPHINX.yaw).toFixed(4)}, 0., 1., 0., ${(-Math.sin(SPHINX.yaw)).toFixed(4)}, 0., ${(-Math.cos(SPHINX.yaw)).toFixed(4)}) * vN); N = normalize(N + (vec3(vnoise(vP.xy * 1.7), vnoise(vP.yz * 1.7), vnoise(vP.zx * 1.7)) - .5) * .16);
     vec3 R = reflect(-V, N); float fr = pow(max(1. - max(dot(N, V), 0.), 0.), 4.), key = pow(max(dot(R, normalize(vec3(-.45,.32,.62))), 0.), 9.), wide = max(dot(N, normalize(vec3(-.7,.4,.5))), 0.), blue = pow(max(dot(R, normalize(vec3(.6,.6,-.5))), 0.), 4.);
     float band = smoothstep(.45,.6,vnoise(R.xy * 2.6 + R.z)); vec3 c = vec3(.006,.007,.011) + vec3(1.,.60,.18) * (key * 1.35 + wide * wide * .11) + vec3(.10,.34,1.) * (blue * .5 + fr * .7 + .05 * band); c *= .55 + .45 * smoothstep(0., 9., vP.y);
@@ -185,5 +199,5 @@ export function makeDesert(light: boolean) {
   const group = new THREE.Group(), out = new THREE.Group(), folk = people(), [a, b, c1, c2, c3, blue] = PYRAMIDS, gem = diamond();
   const small = new THREE.Mesh(pyramid(blue), solid(`void main(){ vec2 b = vUv / vec2(7., 4.); b.x += mod(floor(b.y), 2.) * .5; vec2 f = abs(fract(b) - .5); float lod = smoothstep(.2,.7,fwidth(b.y)), j = smoothstep(.42,.5,max(f.x, f.y)) * (1. - lod), n = fbm(vUv * .12), s = max(dot(normalize(vN), normalize(vec3(-.8,.4,-.2))), 0.); vec3 c = vec3(.003,.010,.036) + vec3(.012,.065,.26) * (.12 + s * .85) * (.45 + n * .9 + hash2(floor(b)) * .16); c *= 1. - j * .45; c += vec3(.2,.5,1.) * exp((vUv.y - ${Math.hypot(blue.r, blue.h).toFixed(1)}) * .05) * .5; gl_FragColor = vec4(thin(c, vWp, .0004), 1.); }`)); at(small, blue.x, 0, blue.z);
   out.add(sand(light), galaxy(a), lamps(b, light), crystals([c1, c2, c3]), gem, small, sphinx(light), sparks(), folk.g); const north = temples(light); group.add(out, north);
-  return { group, update(t: number, cam: THREE.Vector3) { out.visible = cam.x > 60; north.visible = cam.z < 420; gem.position.y = DIAMOND.y + Math.sin(t * 0.35) * 2.2; gem.rotation.y = 0.5 + t * 0.03; folk.walk(t); } };
+  return { group, update(t: number, cam: THREE.Vector3) { out.visible = cam.x > 60 || cam.y > 130; north.visible = cam.z < 420 || cam.y > 130; gem.position.y = DIAMOND.y + Math.sin(t * 0.35) * 2.2; gem.rotation.y = 0.5 + t * 0.03; folk.walk(t); } };
 }

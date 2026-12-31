@@ -2,15 +2,13 @@ import { districtAt } from './districts';
 import { PLOTS, SOLIDS } from './forms';
 import { rng, type V3 } from './math';
 import { onArt } from './gallery';
+import { maze } from './maze';
+import { BLOCK, HALF, LIMIT, PITCH } from './plan';
+import { seeThrough } from './bent';
+import { BLOCK_OF_BOOKS, LIBRARY, skylineFree } from './outland';
 import { BAR, BOOTH, CALCULUS, CHROME, CLOCK, FRACTAL, ISLE, JOURNAL, NAILS, ROOF, RUIN, STATION, YARD } from './places';
 
-/** City plan: a grid of blocks split by the boulevard along x = 0, with an open square in each district. No rendering here. */
-export const PITCH = 96;
-export const STREET = 34;
-export const BLOCK = PITCH - STREET;
-export const HALF = 7;
-export const LIMIT = (HALF + 0.5) * PITCH + 40;
-export const CEILING = 270;
+export * from './plan';
 
 export interface Box {
   x: number; z: number; w: number; d: number; y0: number; y1: number;
@@ -27,11 +25,26 @@ export const SQUARES: [number, number][] = [[4, 1], [-4, 1], [-4, -1], [-4, -3],
 export const isOpenBlock = (i: number, j: number) => i === 0 || SQUARES.some(([a, b]) => a === i && b === j);
 
 export interface Prop { kind: 'cab' | 'stall'; x: number; z: number; yaw: number; seed: number }
-export interface City { boxes: Box[]; grid: Map<string, Box[]>; props: Prop[] }
+export interface City { boxes: Box[]; /** Towers outside the city: the far skyline and the labyrinth. */ outer: Box[]; grid: Map<string, Box[]>; props: Prop[] }
 
 export const HIGHWAY = { z: 2.5 * PITCH, y: 56 };
 export const RAIL = { x: -1.5 * PITCH, y: 42 };
 export const DECK = { y: 134, z: -5 * PITCH - 20, w: 100, d: 92 };
+
+/** The far skyline, open where the desert, the coast, the canal and the labyrinth begin. */
+function skyline(): Box[] {
+  const r = rng(77), out: Box[] = [];
+  for (let k = 0; k < 520; k++) {
+    const a = r() * Math.PI * 2, rad = 850 + r() * 900, x = Math.sin(a) * rad, z = Math.cos(a) * rad;
+    if ((Math.abs(x) < 330 && z < 0) || Math.abs(x) < 90 || (x > 700 && z > -420 && z < 860)) continue; // the canal, the desert
+    if (z > 700 && x < 560 && (x > -760 || z > 900)) continue; // the coast and the open sea
+    if (x < -700 && x > -1030 && Math.abs(z + 144) < 120) { for (let n = 0; n < 7; n++) r(); continue; } // the library
+    const w = 40 + r() * 70, h = 70 + r() * r() * 420, style = r() < 0.4 ? 4 : r() < 0.5 ? 2 : 0, d = 40 + r() * 70, s1 = r(), s2 = r();
+    if (!skylineFree(x, z, Math.max(w, d) / 2)) continue;
+    out.push({ x, z, w, d, y0: 0, y1: h * 0.7, seed: s1, style, solid: true }, { x, z, w: w * 0.6, d: w * 0.6, y0: h * 0.7, y1: h, seed: s2, style, solid: true });
+  }
+  return out;
+}
 
 export function buildCity(seed = 2099): City {
   const r = rng(seed);
@@ -239,8 +252,12 @@ export function buildCity(seed = 2099): City {
   for (const { x, z, s: [w, y0, y1] } of SOLIDS) { span(x, z, w, w, y0, y1, 1); boxes.pop(); }
   span(ISLE.x, ISLE.z, ISLE.r * 1.7, ISLE.r * 1.7, ISLE.y - 24, ISLE.y, 1); boxes.pop();
   span(ROOF.x, ROOF.z, ROOF.w, ROOF.w, 0, ROOF.h, 1);
+  // Outside the city: everything that can be seen is solid
+  const outer = [...skyline(), ...maze().boxes]; for (const b of outer) { span(b.x, b.z, b.w, b.d, b.y0, b.y1, b.style); boxes.pop(); }
+  { const B = BLOCK_OF_BOOKS, L = LIBRARY, x = -LIMIT - B.long / 2 - 0.5, side = B.half - B.hole; for (const s of [-1, 1]) { span(x, L.z + s * (B.hole + side / 2), B.long, side, 0, B.tall, 1); boxes.pop(); }
+    span(x, L.z, B.long, B.hole * 2, L.y + B.hole, B.tall, 1); boxes.pop(); span(-LIMIT - B.long + 10, L.z, 20, B.hole * 2, 0, B.tall, 1); boxes.pop(); }
   // Pipes and fins keep off the paintings
-  return { boxes: boxes.filter((b) => b.solid || b.y1 - b.y0 > 400 || !onArt(b.x, Math.min(Math.max(b.y0, 60), b.y1), b.z, 3, 7)), grid, props };
+  return { boxes: boxes.filter((b) => b.solid || b.y1 - b.y0 > 400 || !onArt(b.x, Math.min(Math.max(b.y0, 60), b.y1), b.z, 3, 7)), outer, grid, props };
 }
 
 const near = (city: City, x: number, z: number): Box[] => {
@@ -266,6 +283,7 @@ export function collide(city: City, p: V3, radius: number): V3 | null {
 
 /** True when a straight flight from a to b clears every building by `radius`. */
 export function clearPath(city: City, a: V3, b: V3, radius = 4): boolean {
+  if (!seeThrough(a, b, radius)) return false;
   const i0 = Math.round(Math.min(a.x, b.x) / PITCH), i1 = Math.round(Math.max(a.x, b.x) / PITCH);
   const j0 = Math.round(Math.min(a.z, b.z) / PITCH), j1 = Math.round(Math.max(a.z, b.z) / PITCH);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {

@@ -16,6 +16,7 @@ export const ECHO_LINES: Record<string, Line> = {
   again: { from: 'Again', text: 'There you go. You do not know yet what you are about to see.' },
   sky: { from: 'Look up', text: 'Every place you find leaves a star. Nobody else has this sky.' },
   year: { from: 'Far away', text: 'Somewhere past the towers it is New Year. The sound does not reach us.' },
+  round: { from: 'Once around', text: 'You kept going straight, and here is the city again.' },
 };
 /** Heard once each, close to the place itself. Keys match `core/places.ts`. */
 export const PLACE_LINES: Record<string, Line> = {
@@ -43,6 +44,8 @@ export const PLACE_LINES: Record<string, Line> = {
   nails: { from: 'Machine', text: 'Somebody dropped them, and then time stopped to look.' },
   dandelion: { from: 'Carl Sagan', text: '\u201c\u2026to be grateful every day for the brief but magnificent opportunity that life provides.\u201d' },
   hands: { from: 'root', text: 'One of us is made of water, one of light. It took both to build this.' },
+  roll: { from: 'traffic', text: 'This street climbs until it meets itself. Look up: somebody is driving home.' },
+  fold: { from: 'traffic', text: 'Ahead the road stands up and comes back over you. Keep driving.' },
   geometry: { from: 'root', text: 'Every shape in here is one line that refused to stop.' },
   web: { from: 'No name', text: 'Whoever built this city is afraid of spiders. So they gave one a street, and drive past it on purpose.' },
   mask: { from: 'No name', text: 'From far away it was a butterfly. Most fears are, once you can stand to look.' },

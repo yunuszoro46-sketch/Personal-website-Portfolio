@@ -1,14 +1,16 @@
+import { openSea } from '../core/planet';
 import * as THREE from 'three';
 import { LIMIT } from '../core/city';
 import { rng } from '../core/math';
-import { DROWNED, PARTING as P } from '../core/outland';
+import { DROWNED, PARTING as P, STACK, stackAt } from '../core/outland';
+import { LAND_GLSL } from './planet';
 import { HAZE, NOISE, shared } from './atmosphere';
 
 /**
  * South of the city everything runs to one point: a wall of buildings, a park, the road, the beach, the sea.
- * All of it keeps going until it is too small to see.
+ * All of it runs on for three kilometres, down behind the horizon.
  */
-const END = 6200, Z0 = LIMIT + 12, FAR = 'vec3 thin(vec3 c, vec3 wp, float k){ vec3 d = wp - cameraPosition; float L = length(d); d /= L; vec3 h = hazeColor(vec3(d.x, .02, d.z)); return mix(c, h, 1. - exp(-max(L - 120., 0.) * k)); }';
+const END = STACK.z1, Z0 = LIMIT + 12, FAR = 'vec3 thin(vec3 c, vec3 wp, float k){ vec3 d = wp - cameraPosition; float L = length(d); d /= L; vec3 h = hazeColor(vec3(d.x, .02, d.z)); return mix(c, h, 1. - exp(-max(L - 120., 0.) * k)); }';
 const shader = (vertex: string, fragment: string, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ uniforms: { ...shared }, vertexShader: vertex, fragmentShader: `varying vec3 vWp; uniform float uTime; ${NOISE}${HAZE}${FAR} ${fragment}`, ...more });
 /** Spread along z so that the picture stays equally full all the way to the end. */
 const along = (u: number) => Z0 + 700 * (Math.pow((END - Z0) / 700 + 1, u) - 1);
@@ -70,7 +72,7 @@ function sea(light: boolean): THREE.Mesh {
   const nx = light ? 130 : 260, nz = light ? 110 : 200, g = new THREE.PlaneGeometry(1, 1, nx, nz), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = 0.5 - p.getX(i), v = p.getY(i) + 0.5; p.setXYZ(i, -88 - 4300 * Math.pow(u, 3.1), 0, along(v)); }
   const WAVE = `${PART}float swell(vec2 q, out float crest){ float s = -88. - q.x, bend = sin(q.y * .011 + s * .006) * 1.5 + sin(q.y * .0043 - 1.) * 2.2 + sin(q.y * .031 + s * .02) * .5, ph = s * .135 + bend + uTime * .62; float k = .5 + .5 * sin(ph + .55 * sin(ph)); crest = pow(k, 5.); float a = smoothstep(2., 34., s) * (1. + 2.4 * exp(-s * .010)); return crest * a * 1.35 + sin(q.x * .05 + uTime * .5) * sin(q.y * .04) * .3 * smoothstep(20., 200., s); }`;
-  return new THREE.Mesh(g, shader(`varying vec3 vWp; varying float vC; uniform float uTime; ${WAVE} void main(){ vec3 q = position; float c; q.y = .25 + swell(q.xz, c) + stand(q.xz); vC = c; vWp = q; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }`, `varying float vC; ${WAVE} void main(){
+  return new THREE.Mesh(g, shader(`varying vec3 vWp; varying float vC; uniform float uTime; ${WAVE} ${LAND_GLSL} void main(){ vec3 q = position; float c; q.y = .25 + swell(q.xz, c) + stand(q.xz) - 3. * smoothstep(SHORE_IN + 200., SHORE_OUT, fromCentre(q.xz)); vC = c; vWp = q; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }`, `varying float vC; ${WAVE} void main(){
     if(road(vWp.xz)) discard; vec2 p = vWp.xz; float L = distance(vWp, cameraPosition), s = -88. - p.x, near = smoothstep(900., 40., L), c0, c1, c2; float h = swell(p, c0), hx = swell(p + vec2(1., 0.), c1), hz = swell(p + vec2(0., 2.), c2);
     float r1 = vnoise(p * vec2(.32,.11) + vec2(uTime * .5, 0.)), r2 = vnoise(p * vec2(.9,.4) - uTime * .4); vec3 N = normalize(vec3(h - hx + (r1 - .5) * .5 * near, 1., (h - hz) * .5 + (r2 - .5) * .45 * near)), V = normalize(vWp - cameraPosition);
     float fr = pow(max(1. - max(dot(N, -V), 0.), 0.), 4.); vec3 R = reflect(V, N); R.y = abs(R.y); vec3 sky = hazeColor(R);
@@ -90,7 +92,10 @@ function sea(light: boolean): THREE.Mesh {
 function wall(light: boolean): THREE.Mesh {
   const r = rng(3131), pos: number[] = [], size: number[] = [], rows = light ? 22 : 31, step = light ? 1.5 : 1;
   let n = 0, z = Z0 + 6;
-  while (z < END) { const k = 1 + (z - Z0) / 900, w = 15 * k * step; for (let j = 0; j < rows; j++) { const up = j * 20 * (light ? 1.4 : 1); pos.push(143 + j * 10.5 + r() * 9, up - 6, z + (r() - 0.5) * w * 0.6, r()); size.push(15 + r() * 12, 26 + r() * r() * 66 * (1 - j / rows * 0.4), w * (0.65 + r() * 0.45)); n++; } z += w; }
+  while (z < END) { const k = 1 + (z - Z0) / 900, w = 15 * k * step; for (let j = 0; j < rows; j++) { const up = j * 20 * (light ? 1.4 : 1); pos.push(143 + j * 10.5 * (light ? 1.4 : 1) + r() * 9, up - 6, z + (r() - 0.5) * w * 0.6, r()); size.push(15 + r() * 12, 26 + r() * r() * 66 * (1 - j / rows * 0.4), w * (0.65 + r() * 0.45)); n++; }
+    // It can be flown round, so it has a back too
+    pos.push(STACK.x1 - 12, -6, z, r()); size.push(16 + r() * 8, STACK.top - 30 + r() * 60, w * 1.02); n++; z += w; }
+  for (let x = STACK.x0 + 12; x < STACK.x1; x += 12) { pos.push(x, -6, Z0 - 3 - r() * 3, r()); size.push(12.4, stackAt(x, Z0) + 2 + r() * 14, 9); n++; }
   const back = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   return instanced(back, n, { iPos: pos, iSize: size }, shader('attribute vec4 iPos; attribute vec3 iSize; varying vec3 vWp, vL, vN; varying float vS, vH; void main(){ vL = position * iSize; vN = normal; vS = iPos.w; vH = position.y; vWp = iPos.xyz + vL; gl_Position = projectionMatrix * viewMatrix * vec4(vWp, 1.); }', `varying vec3 vL, vN; varying float vS, vH; void main(){
     bool sideX = abs(vN.x) > .5; vec2 p = vec2(sideX ? vL.z : vL.x, vL.y) / vec2(1.9, 2.7), i = floor(p), f = fract(p), fw = fwidth(p); float lod = smoothstep(.3, 1., max(fw.x, fw.y)), glass = step(.28, f.x) * step(f.x, .80) * step(.30, f.y) * step(f.y, .84); if(abs(vN.y) > .5) glass = 0.;
@@ -131,5 +136,5 @@ function life(light: boolean): THREE.Group {
 export function makeShore(light: boolean) {
   const group = new THREE.Group(); const parted = parting(light); group.add(land(), sea(light), wall(light), clouds(light), life(light), parted.group); for (const o of group.children) o.frustumCulled = false;
   const smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
-  return { group, update(cam: THREE.Vector3) { shared.uShore.value = smooth((cam.z - 520) / 420) * smooth((1000 - cam.x) / 300); group.visible = cam.z > 250; parted.update(cam); } };
+  return { group, update(cam: THREE.Vector3) { shared.uShore.value = smooth((cam.z - 520) / 420) * smooth((1000 - cam.x) / 300) * (1 - openSea(cam.x, cam.z)); group.visible = cam.z > 250; parted.update(cam); } };
 }

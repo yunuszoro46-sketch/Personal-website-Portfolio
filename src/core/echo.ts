@@ -9,7 +9,7 @@ export const STEP = 0.2;
 /** How much of a visit is kept for the next one, in seconds of driving. */
 export const KEPT = 300;
 /** Farther than this in one step is not driving. */
-const JUMP = 40, FADE = 0.7;
+const JUMP = 90, FADE = 0.7;
 const NUMBERS = 6;
 type From = { pos: V3; yaw: number; pitch: number; roll: number };
 

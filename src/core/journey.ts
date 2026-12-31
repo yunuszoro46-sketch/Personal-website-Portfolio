@@ -49,4 +49,4 @@ export class Rider {
 
 /** Past the last deck, high over the water: here the hole takes you. */
 export const MOUTH = { x: 130, y: 60, z: -690 };
-export const atHole = (p: V3) => p.z < MOUTH.z && Math.abs(p.x) < MOUTH.x && p.y > MOUTH.y;
+export const atHole = (p: V3) => p.z < MOUTH.z && p.z > MOUTH.z - 800 && Math.abs(p.x) < MOUTH.x && p.y > MOUTH.y && p.y < 420;

@@ -4,7 +4,7 @@ import { NOISE, glow, shared } from './atmosphere';
 import { ball, block, limb, sculpt, smax, smin } from './sculpt';
 
 /** Somebody made of green mirror, one hand up to look at, one on the side of the head. Faces +z. There is no face. */
-const body = (x: number, y: number, z: number) => {
+export const body = (x: number, y: number, z: number) => {
   const hx = x - 4, s = Math.abs(hx);
   let h = smin(ball(hx, y - 21, z, 8, 10, 9), ball(hx, y - 13.5, z - 1.6, 5.8, 5.6, 6.6), 4.5); h = smin(h, limb(hx, y, z, [0, 20.5, 8.6], [0, 16.8, 9.8], 0.7, 1.25), 1.6); h = smin(h, ball(s - 4.4, y - 16.4, z - 5.4, 2.2, 1.9, 2.2), 2);
   h = smax(h, -ball(s - 3.1, y - 19.6, z - 9.2, 2.1, 1.35, 1.7), 1.6); h = smin(h, ball(hx, y - 12.6, z - 7.7, 2.1, 0.9, 1), 0.9);

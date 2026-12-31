@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCity, LIMIT } from '../src/core/city';
-import { around, DOORS } from '../src/core/doors';
+import { DOORS } from '../src/core/doors';
 import { SOLIDS } from '../src/core/forms';
 import { newCar } from '../src/core/flight';
 import type { V3 } from '../src/core/math';
@@ -34,13 +34,13 @@ describe('the golden spiral', () => {
 
 describe('the endless library', () => {
   it('has no end, and the door is never far', () => {
-    const p = { x: -LIMIT - 1, y: LIBRARY.y, z: LIBRARY.z }; for (let i = 0; i < 2000; i++) { p.x -= 1; keepIn(p); p.x += pageBack(p.x); expect(inLibrary(p)).toBe(true); expect(p.x).toBeGreaterThan(-LIMIT - LIBRARY.deep - 2); }
+    const p = { x: -LIMIT - 1, y: LIBRARY.y, z: LIBRARY.z }; for (let i = 0; i < 2000; i++) { p.x -= 1; keepIn(p); p.x += pageBack(p); expect(inLibrary(p)).toBe(true); expect(p.x).toBeGreaterThan(-LIMIT - LIBRARY.deep - 2); }
   });
   it('keeps the car between the shelves', () => {
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, p = { x: -LIMIT - 40, y: LIBRARY.y + Math.sin(a) * 30, z: LIBRARY.z + Math.cos(a) * 30 }; for (let k = 0; k < 4; k++) keepIn(p); expect(Math.hypot(p.y - LIBRARY.y, p.z - LIBRARY.z)).toBeLessThan(LIBRARY.r); }
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, p = { x: -LIMIT - 40, y: LIBRARY.y, z: LIBRARY.z }; for (let k = 0; k < 60; k++) { p.y += Math.sin(a) * 1.6; p.z += Math.cos(a) * 1.6; keepIn(p); expect(inLibrary(p)).toBe(true); } expect(Math.hypot(p.y - LIBRARY.y, p.z - LIBRARY.z)).toBeLessThan(LIBRARY.r); }
   });
-  it('opens where the world would otherwise wrap, and the autopilot finds the way out', () => {
-    const door = { x: -LIMIT, y: LIBRARY.y, z: LIBRARY.z }; expect(around(door, -Math.PI / 2)).toBeNull(); expect(around({ ...door, z: LIBRARY.z + 200 }, -Math.PI / 2)).not.toBeNull();
+  it('leaves the air beside its door open, and the autopilot finds the way out', () => {
+    const door = { x: -LIMIT, y: LIBRARY.y, z: LIBRARY.z }; expect(inLibrary({ ...door, x: -LIMIT - 20, z: LIBRARY.z + 200 })).toBe(false); expect(pageBack({ x: -1500, y: 20, z: 0 })).toBe(0);
     const out = wayHome({ ...door, x: -LIMIT - 50 })!; expect(out.x).toBeGreaterThan(-LIMIT); expect(wayHome(out)).toBeNull();
   });
 });

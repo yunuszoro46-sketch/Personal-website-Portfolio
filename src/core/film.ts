@@ -19,6 +19,8 @@ export class FilmCrew {
     if (kind === 'wheel') return go(1.5 + age * 0.35, side * 7, -0.4);
     return go(-19 + age * 0.5, side * 2, 6.5);
   }
+  /** The world has been moved under the camera (once round the planet). */
+  shift(d: { x: number; z: number }) { this.spot = { x: this.spot.x + d.x, y: this.spot.y, z: this.spot.z + d.z }; }
   update(dt: number, c: Car, city: City): Shot {
     this.age += dt;
     const still = this.kind === 'kerb' || this.kind === 'crane', eye = { ...c.pos, y: c.pos.y + 1 };

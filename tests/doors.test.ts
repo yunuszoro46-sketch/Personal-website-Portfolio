@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildCity, collide, LIMIT } from '../src/core/city';
-import { around, beyond, DOORS, gatesSeen, HOME, leads, pass, doorNear, driveOff, edgeNear, origin, outlet, stray, tieKnot, universe, wayIn } from '../src/core/doors';
+import { buildCity, collide } from '../src/core/city';
+import { beyond, DOORS, gatesSeen, HOME, leads, pass, doorNear, driveOff, origin, outlet, stray, tieKnot, universe, wayIn } from '../src/core/doors';
 import { airAt } from '../src/core/districts';
 import { RADIUS } from '../src/core/flight';
 import { rng } from '../src/core/math';
-import { DESERT, keepIn, landAt, regionAt, SHORE } from '../src/core/outland';
+import { keepIn, landAt, regionAt } from '../src/core/outland';
 
 const city = buildCity();
 /** Goes through portal `i` and says where it leads. */
@@ -72,26 +72,6 @@ describe('gates', () => {
   it('stand free, with nothing built through the ring', () => {
     for (const d of DOORS) for (let a = 0; a < Math.PI * 2; a += 0.2) { const p = { x: d.x + Math.cos(a) * Math.cos(d.yaw) * d.w / 2, y: d.y + Math.sin(a) * d.h / 2, z: d.z + Math.cos(a) * Math.sin(d.yaw) * d.w / 2 }; expect(collide(city, { ...p }, 0.5), `${d.x},${d.z}`).toBeNull(); }
   });
-});
-describe('a world without an edge', () => {
-  it('always comes in somewhere free, inside, and heading in', () => {
-    const E = Math.PI / 2, tries: [number, number, number][] = [];
-    for (let k = -720; k <= 720; k += 24) { tries.push([-LIMIT, k, -E], [k, -LIMIT, 0], [k, LIMIT, Math.PI], [LIMIT, k, E]); }
-    for (let z = DESERT.z0 + 5; z < DESERT.z1; z += 30) tries.push([DESERT.x1, z, E]);
-    for (let x = LIMIT + 5; x < DESERT.x1; x += 40) tries.push([x, DESERT.z0, 0], [x, DESERT.z1, Math.PI]);
-    for (let x = SHORE.x0 + 5; x < SHORE.x1; x += 20) tries.push([x, SHORE.z1, Math.PI]);
-    for (let z = LIMIT + 5; z < SHORE.z1; z += 60) tries.push([SHORE.x0, z, -E], [SHORE.x1, z, E]);
-    let used = 0;
-    for (const [x, z, yaw] of tries) for (const y of [3, 40, 150]) {
-      const out = around({ x, y: Math.max(y, landAt(x, z) + 2), z }, yaw); if (!out) continue; used++;
-      expect(collide(city, { ...out }, RADIUS)).toBeNull(); expect(keepIn({ ...out })).toBe(false); expect(around(out, yaw)).toBeNull(); expect(around(out, yaw + Math.PI)).toBeNull();
-    }
-    expect(used).toBeGreaterThan(600);
-  });
-  it('says so a little before the edge, and only when you head for it', () => {
-    const over = edgeNear({ x: -LIMIT + 30, y: 20, z: 200 }, -Math.PI / 2)!; expect(over.x).toBeGreaterThan(LIMIT); expect(edgeNear({ x: -LIMIT + 30, y: 20, z: 200 }, Math.PI / 2)).toBeNull(); expect(edgeNear({ x: -LIMIT + 90, y: 20, z: 200 }, -Math.PI / 2)).toBeNull();
-  });
-  it('leaves you alone in the middle, or when you turn back', () => { expect(around({ x: 0, y: 20, z: 0 }, 0)).toBeNull(); expect(around({ x: -LIMIT, y: 20, z: 0 }, Math.PI / 2)).toBeNull(); });
 });
 describe('the air between districts', () => {
   it('always adds up, and never jumps from one block to the next', () => {

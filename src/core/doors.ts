@@ -1,6 +1,6 @@
-import { collide, LIMIT, type City } from './city';
+import { collide, type City } from './city';
 import { clamp, rng, wrapAngle, type V3 } from './math';
-import { LIBRARY, DESERT, keepIn, landAt, SHORE } from './outland';
+import { landAt } from './outland';
 
 /**
  * The city is one closed knot. A gate you have not used yet always leads to a part you have not seen, whichever
@@ -107,35 +107,4 @@ export function wayIn(city: City, p: V3, gate: number): boolean {
   const d = DOORS[gate], n = Math.ceil(Math.hypot(d.x - p.x, d.y - p.y, d.z - p.z) / 2);
   for (let i = 1; i <= n; i++) { const t = i / n; if (collide(city, { x: p.x + (d.x - p.x) * t, y: p.y + (d.y - p.y) * t, z: p.z + (d.z - p.z) * t }, 1.2)) return false; }
   return true;
-}
-/** The far side of the world, when the car heads for the edge and is close to it. */
-export function edgeNear(p: V3, yaw: number): V3 | null {
-  const q = { x: p.x + Math.sin(yaw) * 45, y: p.y, z: p.z - Math.cos(yaw) * 45 }; keepIn(q); q.y = p.y; return around(q, yaw);
-}
-/**
- * The world has no edge. Cross it on one side and you come in on another, still going the same way:
- * west of the city is the far end of the desert, north of it the far end of the coast.
- */
-export function around(p: V3, yaw: number): V3 | null {
-  const hx = Math.sin(yaw), hz = -Math.cos(yaw), at = 1, go = 0.25, inn = 14;
-  const land = (x: number, z: number): V3 => ({ x, y: Math.max(p.y, landAt(x, z) + 6), z });
-  const part = (v: number, a0: number, a1: number, b0: number, b1: number) => b0 + ((v - a0) / (a1 - a0)) * (b1 - b0);
-  if (p.x > LIMIT) {
-    if (p.x >= DESERT.x1 - at && hx > go) return land(-LIMIT + inn, part(p.z, DESERT.z0, DESERT.z1, -LIMIT + 20, LIMIT - 20));
-    if (p.z <= DESERT.z0 + at && hz < -go) return land(p.x, DESERT.z1 - inn);
-    if (p.z >= DESERT.z1 - at && hz > go) return land(p.x, DESERT.z0 + inn);
-    return null;
-  }
-  if (p.z > LIMIT) {
-    if (p.z >= SHORE.z1 - at && hz > go) return land(part(p.x, SHORE.x0, SHORE.x1, -LIMIT + 20, LIMIT - 20), -LIMIT + inn);
-    if (p.x <= SHORE.x0 + at && hx < -go) return land(SHORE.x1 - inn, p.z);
-    if (p.x >= SHORE.x1 - at && hx > go) return land(SHORE.x0 + inn, p.z);
-    return null;
-  }
-  if (Math.abs(p.z - LIBRARY.z) < LIBRARY.r && p.y < LIBRARY.y + LIBRARY.r && p.x < 0) return null; // the library opens here
-  if (p.x <= -LIMIT + at && hx < -go) return land(DESERT.x1 - inn, part(p.z, -LIMIT, LIMIT, DESERT.z0 + 20, DESERT.z1 - 20));
-  if (p.z <= -LIMIT + at && hz < -go) return land(part(p.x, -LIMIT, LIMIT, SHORE.x0 + 20, SHORE.x1 - 20), SHORE.z1 - inn);
-  if (p.x >= LIMIT - at && hx > go && p.z < DESERT.z0) return land(-LIMIT + inn, p.z);
-  if (p.z >= LIMIT - at && hz > go && (p.x < SHORE.x0 || p.x > SHORE.x1)) return land(p.x, -LIMIT + inn);
-  return null;
 }

@@ -50,9 +50,19 @@ export interface CarModel {
 export function makeCar(): CarModel {
   const group = new THREE.Group();
   // Black lacquer with rain on it: the surface is never quite even, so reflections break up and run
-  const paint = hazy(new THREE.MeshStandardMaterial({ color: '#040506', metalness: 0.35, roughness: 0.22, envMapIntensity: 0.7 }), (s) => {
+  const paint = hazy(new THREE.MeshStandardMaterial({ color: '#030405', metalness: 0.3, roughness: 0.16, envMapIntensity: 0.55 }), (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { vec2 wq = vLp.xz * 3. + vLp.y * 2.; float w1 = vnoise(wq * 1.3), w2 = vnoise(wq * 14.), w3 = vnoise(vec2(vLp.x * 40. + vLp.y * 9., vLp.z * 5.)); normal = normalize(normal + vec3(w1 - .5, w2 - .5, w3 - .5) * vec3(.05, .07, .10)); }`);
+      { vec2 wq = vLp.xz * 3. + vLp.y * 2.; float w1 = vnoise(wq * 1.3), w2 = vnoise(wq * 14.), w3 = vnoise(vec2(vLp.x * 40. + vLp.y * 9., vLp.z * 5.)); normal = normalize(normal + vec3(w1 - .5, w2 - .5, w3 - .5) * vec3(.016, .022, .034)); }`)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      { // Clear coat: skyline, lit windows and street lamps slide over the black as the car moves
+        vec3 cn = inverseTransformDirection(normalize(vNormal + (normal - normalize(vNormal)) * .25), viewMatrix), cv = normalize(vWp - cameraPosition), cr = reflect(cv, cn); float fr = .04 + .42 * pow(max(1. - abs(dot(cn, cv)), 0.), 3.6);
+        float az = atan(cr.x, -cr.z) * 7.64 + dot(vWp.xz, vec2(.031, .023)), blk = floor(az), top = .10 + .62 * hash1(blk + 3.), up = cr.y, inb = step(.06, fract(az)) * step(fract(az), .92);
+        float soft = fwidth(az) + fwidth(up) * 6.; vec2 wc = vec2(fract(az) * 7., up * 46.); float lit = step(.62, hash2(floor(wc) + blk * 7.)) * step(.22, fract(wc.x)) * step(.35, fract(wc.y));
+        float mass = inb * smoothstep(top + .02, top - .02, up) * smoothstep(-.02, .03, up); vec3 air = hazeColor(normalize(vec3(cr.x, abs(cr.y) * .7 + .03, cr.z)));
+        vec3 seen = mix(air * 1.5, air * .32 + mix(vec3(1.,.52,.20), vec3(.45,.80,.95), step(.7, hash1(blk))) * mix(lit, .13, smoothstep(.12, .7, soft)) * .85, mass) * smoothstep(-.35, .05, up);
+        seen += min(streetGlow(vWp), vec3(.30)) * .10 * smoothstep(.05, -.5, up);
+        if(up > .12){ vec2 lp = vWp.xz + cr.xz / up * 7.; float row = abs(fract(lp.y / 24.) - .5) * 24., bar = exp(-pow(row / 1.1, 2.)) * smoothstep(9., 4., abs(abs(lp.x) - 6.)); seen += vec3(1.,.66,.36) * bar * 1.5; }
+        gl_FragColor.rgb += seen * fr * 1.25; }`);
   });
   const bronze = hazy(new THREE.MeshStandardMaterial({ color: '#6b4327', metalness: 0.9, roughness: 0.42, envMapIntensity: 1.1 }));
   const trim = hazy(new THREE.MeshStandardMaterial({ color: '#0a0b0d', metalness: 0.5, roughness: 0.5, envMapIntensity: 0.6 }));
@@ -154,6 +164,13 @@ export function makeCar(): CarModel {
   const bars: THREE.BufferGeometry[] = [box(1.30, 0.030, 0.03, 0, 0.885, 3.175)];
   for (const s of [-1, 1]) bars.push(box(0.20, 0.030, 0.03, s * 0.70, 0.825, 3.17, 0, 0, s * 0.75), box(0.24, 0.022, 0.03, s * 0.42, 0.79, 3.175));
   add(red, ...bars);
+  // Behind the line, a deep field of small lamps under smoked glass; below it a diffuser with its fins
+  const cells: THREE.BufferGeometry[] = [], under: THREE.BufferGeometry[] = [box(1.46, 0.20, 0.03, 0, 0.80, 3.150), box(1.34, 0.035, 0.42, 0, 0.36, 2.98, 0.22), box(1.40, 0.03, 0.05, 0, 0.955, 3.18), box(1.40, 0.025, 0.05, 0, 0.685, 3.18)];
+  for (let i = 0; i < 27; i++) for (let j = 0; j < 2; j++) cells.push(box(0.030, 0.024, 0.02, -0.65 + i * 0.05, 0.735 + j * 0.036, 3.166));
+  for (let i = 0; i < 9; i++) under.push(box(0.018, 0.20, 0.42, -0.60 + i * 0.15, 0.43, 3.02, 0.22));
+  for (const e of [-1, 1]) under.push(rod(0.075, 0.12, e * 0.34, 0.56, 3.18, Math.PI / 2, 0, 20), box(0.05, 0.26, 0.10, e * 0.72, 0.50, 3.10));
+  add(trim, ...under); const embers = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 0.03, 0.02) }); add(embers, ...cells);
+  add(bronze, ...[-1, 1].map((e) => { const g = new THREE.TorusGeometry(0.078, 0.012, 8, 24); g.translate(e * 0.34, 0.56, 3.245); return strip(g); }));
 
   // Inside: seats, driver, instrument glow
   const cabin = [glassMesh, add(trim, ...frame)];
@@ -186,7 +203,7 @@ export function makeCar(): CarModel {
     const m = new THREE.Mesh(cone, glow({
       side: THREE.DoubleSide,
       vertexShader: `varying float vY; varying vec3 vN, vV; void main(){ vY = clamp(-position.z/30.,0.,1.); vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalMatrix*normal; vV = mv.xyz; gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: `varying float vY; varying vec3 vN, vV; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(.72,.90,1.)*pow(f,2.2)*pow(max(1.-vY, 0.),2.)*.17, 1.); }`,
+      fragmentShader: `varying float vY; varying vec3 vN, vV; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(.72,.90,1.)*pow(f,2.2)*pow(max(1.-vY, 0.),2.)*.11, 1.); }`,
     }));
     m.position.set(s * 0.74, 0.5, -2.5); m.rotation.y = s * -0.05;
     m.layers.set(NO_REFLECT);
@@ -196,7 +213,7 @@ export function makeCar(): CarModel {
   const spill = new THREE.Mesh(new THREE.PlaneGeometry(24, 46), glow({
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { uK: { value: 1 } },
     vertexShader: 'varying vec2 vP; varying vec3 vW; void main(){ vP = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uK; varying vec2 vP; varying vec3 vW; ${NOISE} void main(){ float y = (vP.y + 23.) / 46.; float w = 1.6 + y * 8.; float a = exp(-pow((abs(vP.x) - 1.1 - y * 1.2) / w * 1.9, 2.)) * smoothstep(.02, .16, y) * pow(max(1. - y, 0.), 2.2); gl_FragColor = vec4(vec3(.80,.93,1.) * 1.35 * a * (.35 + .9 * vnoise(vW.xz * 2.3)) * .26 * uK, 1.); }`,
+    fragmentShader: `uniform float uK; varying vec2 vP; varying vec3 vW; ${NOISE} void main(){ float y = (vP.y + 23.) / 46.; float w = 1.6 + y * 8.; float a = exp(-pow((abs(vP.x) - 1.1 - y * 1.2) / w * 1.9, 2.)) * smoothstep(.02, .16, y) * pow(max(1. - y, 0.), 2.2); gl_FragColor = vec4(vec3(.80,.93,1.) * 1.35 * a * (.35 + .9 * vnoise(vW.xz * 2.3)) * .15 * uK, 1.); }`,
   }));
   spill.rotation.order = 'YXZ'; spill.rotation.x = -Math.PI / 2; spill.layers.set(NO_REFLECT); group.add(spill);
   group.scale.setScalar(1.35);
@@ -212,6 +229,7 @@ export function makeCar(): CarModel {
       glowK += ((0.5 + Math.abs(s.throttle) * 0.5 + s.boost * 1.3) - glowK) * Math.min(1, dt * 6);
       tails.forEach((u) => (u.uK.value = glowK * 0.7));
       hot.color.setRGB(1.6 + glowK * 2.6, 0.45 + glowK * 1.2, 0.12 + glowK * 0.6);
+      embers.color.setRGB(0.22 + glowK * 0.62, 0.008 + glowK * 0.03, 0.006 + glowK * 0.02);
       red.color.setRGB(1.5 + glowK * 1.5, 0.05 + glowK * 0.09, 0.03 + glowK * 0.05);
       lifts.forEach((u, i) => (u.uK.value = 0.26 + s.climb * 0.5 + s.boost * 0.5 + Math.sin(time * 31 + i * 2) * 0.05));
       const blink = Math.sin(time * 1.6);
@@ -231,9 +249,9 @@ export function neonEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
   };
   lamp(0, 1.5, -10, 26, 1.6, [0.75, 0.26, 0.08]);
-  lamp(-9, 4, -2, 1.2, 9, [0.2, 1.5, 1.4]); lamp(-9, 1, 4, 0.7, 6, [2.4, 0.2, 0.1]);
-  lamp(9, 3, 1, 1.2, 10, [2.0, 0.6, 0.16]); lamp(9, 5, -5, 3, 2, [0.4, 2.2, 3.2]);
-  lamp(0, 10, 2, 9, 1.1, [1.1, 1.5, 1.7]); lamp(3, 6, 9, 5, 1.2, [1.4, 0.2, 0.4]); lamp(-5, 3, 9, 1, 5, [0.6, 1.8, 2.2]);
+  lamp(-9, 4, -2, 1.2, 9, [0.2, 1.5, 1.4]); lamp(-9, 1, 4, 0.7, 6, [1.2, 0.3, 0.14]);
+  lamp(9, 3, 1, 1.2, 10, [2.0, 0.6, 0.16]); lamp(9, 5, -5, 3, 2, [0.5, 1.2, 1.6]);
+  lamp(0, 10, 2, 9, 1.1, [1.1, 1.5, 1.7]); lamp(3, 6, 9, 5, 1.2, [0.9, 0.4, 0.22]); lamp(-5, 3, 9, 1, 5, [0.6, 1.8, 2.2]);
   lamp(0, -6, 0, 16, 16, [0.05, 0.08, 0.08]);
   const gen = new THREE.PMREMGenerator(renderer);
   const t = gen.fromScene(s, 0.012).texture;

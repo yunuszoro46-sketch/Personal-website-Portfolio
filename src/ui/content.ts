@@ -19,7 +19,7 @@ function body(id: string): string {
   if (id === 'about') return `<p class="lead">${esc(profile.motto)}</p><img src="./${profile.photo}" alt="${esc(profile.photoAlt)}" width="1000" height="1000" loading="lazy"><div class="body">${profile.about.map((a) => `<p>${esc(a)}</p>`).join('')}<p>${esc(profile.school)}. ${esc(profile.place)}.</p></div>`;
   if (id === 'skills') return `<dl>${profile.skills.map((g) => `<div><dt>${esc(g.group)}</dt><dd>${g.items.map(esc).join(', ')}</dd></div>`).join('')}<div><dt>Learning now</dt><dd>${esc(profile.learning)}</dd></div></dl>`;
   if (id === 'wins') return `<p>${esc(profile.awards[0].event)}: ${esc(profile.proudest)}</p><dl>${profile.awards.map((a) => `<div><dt>${esc(a.place)}</dt><dd>${esc(a.event)}<br>${esc(a.detail)}</dd></div>`).join('')}</dl>`;
-  return `<p class="lead">${esc(profile.availability)}.</p><p class="links big">${profile.links.map(link).join('')}</p><p class="credit">Music: ${profile.music.map((m) => `<a href="${m.url}" target="_blank" rel="noopener">${esc(m.title)} by ${esc(m.artist)}</a>${m.licence ? ` (<a href="${m.licence}" target="_blank" rel="noopener">CC BY 4.0</a>)` : ''}`).join(', ')}.</p>`;
+  return `<p class="lead">${esc(profile.availability)}.</p><p class="links big">${profile.links.map(link).join('')}</p><p class="credit">Music and sound: original, made by the browser while you drive.</p>`;
 }
 
 const vars = (id: string) => { const s = stops.find((q) => q.id === id)!; return `--c:${s.color};--i:${s.ink}`; };

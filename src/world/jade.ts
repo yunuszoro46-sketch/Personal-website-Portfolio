@@ -16,7 +16,7 @@ function cities(): THREE.Mesh {
   const parts: THREE.BufferGeometry[] = [], r = rng(31);
   const disc = (x: number, y: number, z: number, R: number, tall: number) => { const g = saucer(R, tall); g.setAttribute('aR', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(R), 1)); parts.push(g.translate(x, y, z)); };
   const stack = (x: number, z: number, y: number, s: number) => { disc(x, y, z, 118 * s, 36 * s); disc(x, y + 44 * s, z, 150 * s, 44 * s); disc(x, y + 96 * s, z, 92 * s, 40 * s); const g = new THREE.CylinderGeometry(16 * s, 30 * s, y + 60 * s, 24, 1, true).translate(x, (y + 60 * s) / 2, z); g.setAttribute('aR', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(20 * s), 1)); parts.push(g); };
-  stack(-1010, -330, 150, 1); stack(-1090, -800, 190, 1.25); stack(-650, -1080, 170, 1.05); stack(-1500, -520, 230, 1.5); stack(-330, -1330, 210, 1.1); stack(-1240, -1300, 260, 1.6);
+  stack(-1010, -330, 150, 1); stack(-1090, -800, 190, 1.25); stack(-740, -870, 170, 1.05); stack(-1500, -520, 230, 1.5); stack(-330, -1330, 210, 1.1); stack(-1560, -1060, 260, 1.6);
   // One is right overhead, above anything that can fly
   disc(-700, 372, -610, 235, 96); disc(-905, 236, -560, 120, 46);
   for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 60 + r() * 120, h = 14 + r() * 44, g = new THREE.CylinderGeometry(.5, .2, h, 5).translate(-700 + Math.cos(a) * d, 318 - h / 2 + d * .10, -610 + Math.sin(a) * d); g.setAttribute('aR', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(0), 1)); parts.push(g); }

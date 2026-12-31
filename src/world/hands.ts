@@ -7,7 +7,7 @@ import { block, limb, sculpt, smin } from './sculpt';
 export const HANDS = { x: -470, y: 168, z: -20, yaw: 0.55, s: 2.1 };
 
 /** Points along +x, back of the hand up. */
-const hand = (x: number, y: number, z: number) => {
+export const hand = (x: number, y: number, z: number) => {
   let d = limb(x, y * 1.22, z, [-34, 0, 0], [-8, 0, 0], 4.5, 3.0); d = smin(d, block(x + 2, y - 0.1 - 0.02 * (9 - z * z) , z, 5.4, 1.75, 4.1, 1.6), 3);
   const finger = (p: number[][], r: number[]) => { let e = Infinity; for (let i = 0; i < p.length - 1; i++) e = smin(e, limb(x, y, z, p[i], p[i + 1], r[i], r[i + 1]), 0.35); d = smin(d, e, 0.9); };
   finger([[2, 0.2, -2.9], [8, 0.9, -3], [11.8, 0.5, -3], [14.6, -0.3, -2.9]], [1.35, 1.12, 0.95, 0.72]);

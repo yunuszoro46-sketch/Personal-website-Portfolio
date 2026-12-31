@@ -35,7 +35,7 @@ npm run preview  # serve dist/ locally
 | T | Tour: the car visits every unread billboard by itself |
 | V | Change view: inside, behind, film camera |
 | P | Take a postcard: a picture of what you see, with your own constellation |
-| M, H, Esc | Sound, help, close |
+| M, N, H, Esc | Sound on or off, four volumes (all, music, car, city), help, close |
 
 A game controller works too: left stick and triggers drive, A boosts, X reads.
 
@@ -50,7 +50,7 @@ Every fact on the site is in `src/data/profile.ts`. Edit it there and the billbo
 - `src/core` holds the city layout, districts, traffic, flight, autopilot and progress. It has no graphics code, gives the same result every time, and is what the tests cover.
 - `src/world` draws it with Three.js. Nearly everything is generated in code: buildings, signs, car, rain and hologram. The picture files are the photo, the paintings, the award, the project screenshots and one precomputed fractal.
 - The black hole traces light around a non-rotating (Schwarzschild) black hole once at load, then animates the gas disc on top of those paths.
-- `src/audio` plays one song per place and fades between them. Each downloads only when you first get there. Artists and licences are listed in `src/data/profile.ts` and at the foot of the plain page: all are CC BY 4.0 except "Resonance", which belongs to HOME. The engine and the quiet sounds of space (a black hole's hum, a pulsar, two black holes merging, whistlers) are made in the browser: `src/audio/space.ts`, timed by `src/core/space.ts`.
+- `src/audio` makes every sound in the browser while you drive; there are no recordings. The music is written by `src/core/composer.ts` and grows with your speed, and each place has its own scene (`src/core/score.ts`). Rain, traffic, signs and rooftop machines come from where they stand (`src/core/soundscape.ts`). So do the engine, the tyres, the buttons and the quiet sounds of space (`src/core/space.ts`).
 - The dashboard is drawn over the finished street picture. A depth mask stops the city being drawn behind it, and the raindrops on the glass bend the real street.
 - The radio lines are in `src/data/radio.ts`; the places you hear them are in `src/core/places.ts`.
 - Resolution follows the frame rate, so slower machines get a softer picture instead of a slower one.

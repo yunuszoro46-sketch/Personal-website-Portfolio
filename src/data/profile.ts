@@ -1,11 +1,9 @@
 /** Everything the site says about Yunus. Facts live here and nowhere else. */
 
-import type { Scene } from '../core/score';
 
 export interface Link { label: string; url: string }
 
 /** A song and the places it belongs to. `gain` evens out how loud the recordings are. */
-export interface Track { title: string; artist: string; url: string; licence?: string; file: string; gain: number; scenes: Scene[] }
 
 export interface Project {
   id: string;
@@ -24,8 +22,6 @@ export interface Project {
   ink: string;
 }
 
-/** Creative Commons Attribution: free to use with this credit. */
-const CC = 'https://creativecommons.org/licenses/by/4.0/';
 
 export const profile = {
   name: 'Yunus Been Hashem',
@@ -66,16 +62,6 @@ export const profile = {
     { label: 'GitHub', url: 'https://github.com/yunuszoro46-sketch' },
   ] as Link[],
   /** The first one plays first, and in every place without a song of its own. */
-  music: [
-    { title: 'Resonance', artist: 'HOME', url: 'https://midwestcollective.bandcamp.com/track/resonance', file: './audio/resonance.mp3', gain: 0.6, scenes: ['boulevard'] },
-    { title: 'Moonlight', artist: 'Scott Buckley', url: 'https://www.scottbuckley.com.au', licence: CC, file: './audio/moonlight.mp3', gain: 1, scenes: ['memory'] },
-    { title: 'Send for the Horses', artist: 'Kevin MacLeod', url: 'https://incompetech.com', licence: CC, file: './audio/send-for-the-horses.mp3', gain: 1.15, scenes: ['machine'] },
-    { title: 'Ethernight Club', artist: 'Kevin MacLeod', url: 'https://incompetech.com', licence: CC, file: './audio/ethernight-club.mp3', gain: 0.85, scenes: ['underground'] },
-    { title: 'Artemis', artist: 'Scott Buckley', url: 'https://www.scottbuckley.com.au', licence: CC, file: './audio/artemis.mp3', gain: 1.1, scenes: ['skyline'] },
-    { title: 'Mirage', artist: 'Kevin MacLeod', url: 'https://incompetech.com', licence: CC, file: './audio/mirage.mp3', gain: 1, scenes: ['desert'] },
-    { title: 'Shores of Avalon', artist: 'Kevin MacLeod', url: 'https://incompetech.com', licence: CC, file: './audio/shores-of-avalon.mp3', gain: 1.6, scenes: ['shore'] },
-    { title: 'Impact Lento', artist: 'Kevin MacLeod', url: 'https://incompetech.com', licence: CC, file: './audio/impact-lento.mp3', gain: 1.5, scenes: ['trip'] },
-  ] as Track[],
 };
 
 const gh = 'https://github.com/yunuszoro46-sketch/';

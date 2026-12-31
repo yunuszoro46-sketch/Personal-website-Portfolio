@@ -56,6 +56,8 @@ export const SPOTS: Record<string, V3 & { r: number }> = {
   nails: { x: NAILS.x + 40, y: 30, z: NAILS.z + 36, r: 56 },
   dandelion: { x: DANDELION.x, y: DANDELION.y, z: DANDELION.z + 30, r: 74 },
   hands: { x: -430, y: 165, z: 0, r: 62 },
+  roll: { x: 1420, y: 70, z: -790, r: 150 },
+  fold: { x: -800, y: 60, z: -1270, r: 120 },
   geometry: { x: GEOMETRY.x, y: 60, z: GEOMETRY.z, r: 64 },
   web: { x: WEB.x, y: WEB.y, z: WEB.z, r: 62 },
   mask: { x: MASK.x, y: MASK.y, z: MASK.z, r: 70 },

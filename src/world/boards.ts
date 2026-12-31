@@ -3,10 +3,8 @@ import { BOARD_H, BOARD_W, type Board } from '../core/tour';
 import { profile, projects, stops } from '../data/profile';
 import { HAZE, NOISE, glow, hazy, shared } from './atmosphere';
 import { FACES, installation } from './installations';
+import { H, MONO, W, poster, title, wrap, type Ctx } from './posters';
 
-const W = 1600, H = 1000;
-const MONO = '"B612 Mono"';
-type Ctx = CanvasRenderingContext2D;
 
 /** What a board says, as a few small lines of terminal: `$` asks, `>` answers, `#` is an aside. */
 function term(x: Ctx, lines: string[], left: number, top: number, size = 34, maxW = 1300) {
@@ -16,53 +14,23 @@ function term(x: Ctx, lines: string[], left: number, top: number, size = 34, max
 /** Stars, always the same ones for the same board. */
 function stars(x: Ctx, seed: number, n: number, w = W, h = H) { let k = seed; const r = () => (k = (k * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { x.fillStyle = `rgba(255,${225 + Math.floor(r() * 30)},${190 + Math.floor(r() * 60)},${0.15 + r() * 0.7})`; const s = 1 + r() * r() * 3.4; x.fillRect(r() * w, r() * h, s, s); } }
 
-function wrap(x: Ctx, text: string, left: number, top: number, maxW: number, line: number): number {
-  let row = '';
-  for (const word of text.split(' ')) {
-    if (row && x.measureText(row + ' ' + word).width > maxW) { x.fillText(row, left, top); top += line; row = word; } else row = row ? row + ' ' + word : word;
-  }
-  x.fillText(row, left, top);
-  return top + line;
-}
-
 const load = (src: string) => new Promise<HTMLImageElement | null>((ok) => {
   const i = new Image();
   i.onload = () => ok(i); i.onerror = () => ok(null);
   i.src = import.meta.env.BASE_URL + src;
 });
 
-/** A band of dark air with shafts of light falling through it, behind the pictures. */
-function air(x: Ctx, base: number, seed: number, from: string, to: string) {
-  const g = x.createLinearGradient(0, 0, 0, base); g.addColorStop(0, from); g.addColorStop(1, to); x.fillStyle = g; x.fillRect(0, 0, W, base);
-  let k = seed;
-  x.save(); x.beginPath(); x.rect(0, 0, W, base); x.clip(); x.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 9; i++) {
-    k = (k * 73 + 41) % 997; const at = (k / 997) * W, w = 40 + (k % 170), s = x.createLinearGradient(at - w, 0, at + w, 0), a = 0.03 + (k % 7) * 0.012;
-    s.addColorStop(0, 'rgba(255,235,205,0)'); s.addColorStop(0.5, `rgba(255,235,205,${a})`); s.addColorStop(1, 'rgba(255,235,205,0)'); x.fillStyle = s; x.fillRect(at - w, 0, w * 2, base);
-  }
-  x.restore();
-}
-
 function paint(x: Ctx, id: string, shots: Map<string, HTMLImageElement | null>) {
   const stop = stops.find((s) => s.id === id)!;
   x.fillStyle = stop.color; x.fillRect(0, 0, W, H);
   x.textAlign = 'left'; x.textBaseline = 'alphabetic';
-  const p = projects.find((q) => q.id === id), dark = '#0b0a0c';
-  if (p) {
-    // The work itself fills the board; the words stay at the foot of it
-    air(x, H, id.length * 31, dark, stop.color); const img = shots.get(id);
-    if (img) { const k = Math.max(W / img.width, 800 / img.height); x.drawImage(img, 0, 0, W / k, 800 / k, 0, 0, W, 800); }
-    x.fillStyle = `rgba(11,10,12,${id === 'rokkha' ? .48 : .2})`; x.fillRect(0, 0, W, 800); // Rokkha's page is white and would glare at night
-    const g = x.createLinearGradient(0, 560, 0, 790); g.addColorStop(0, 'rgba(11,10,12,0)'); g.addColorStop(1, dark); x.fillStyle = g; x.fillRect(0, 560, W, 230); x.fillStyle = dark; x.fillRect(0, 788, W, 212);
-    term(x, [`$ open ~/projects/${id}`, p.tagline, ...(p.result ? [`> ${p.result.toLowerCase()}`] : [])], 60, 806, 34, 1470);
-    return;
-  }
+  if (poster(x, id, shots)) return; const dark = '#0b0a0c';
   x.fillStyle = '#0a0b0e'; x.fillRect(0, 0, W, H);
   if (id === 'about') {
     stars(x, 28, 260); const me = shots.get('about'); if (me) x.drawImage(me, 110, 50, 870, 870, 720, 0, 880, 880);
     const g = x.createLinearGradient(700, 0, 1010, 0); g.addColorStop(0, '#0a0b0e'); g.addColorStop(1, 'rgba(10,11,14,0)'); x.fillStyle = g; x.fillRect(700, 0, 320, H); const f = x.createLinearGradient(0, 640, 0, 880); f.addColorStop(0, 'rgba(10,11,14,0)'); f.addColorStop(1, '#0a0b0e'); x.fillStyle = f; x.fillRect(0, 640, W, 360);
     x.strokeStyle = 'rgba(217,154,74,.45)'; x.lineWidth = 2; for (const R of [90, 150, 236, 330]) { x.beginPath(); x.arc(360, 360, R, 0, 7); x.stroke(); } x.fillStyle = '#f0b06a'; for (const [R, a, r] of [[0, 0, 26], [90, 1, 6], [150, 3.9, 10], [236, 5.4, 15], [330, 2.2, 9]]) { x.beginPath(); x.arc(360 + Math.cos(a) * R, 360 + Math.sin(a) * R, r, 0, 7); x.fill(); }
-    term(x, ['$ whoami', profile.name, profile.role, `# ${profile.school}. Dhaka, Bangladesh`], 60, 770);
+    title(x, profile.name.toUpperCase(), 60, 800, 820, 260); term(x, ['$ whoami', profile.role, `# ${profile.school}. Dhaka, Bangladesh`], 62, 854, 32, 1460);
   } else if (id === 'skills') {
     // Every skill is a star; the ones learned together make a constellation
     stars(x, 91, 420); const tint = ['#f0a070', '#e8b45c', '#7fc4c9', '#a9bfe0', '#e2d3ac'];
@@ -78,11 +46,11 @@ function paint(x: Ctx, id: string, shots: Map<string, HTMLImageElement | null>) 
     // Two suns, one for each time it came first
     for (const [cx, cy, R] of [[690, 400, 190], [940, 330, 130]]) { const s = x.createLinearGradient(0, cy - R, 0, cy + R); s.addColorStop(0, '#ffe1a8'); s.addColorStop(1, '#d8562a'); x.fillStyle = s; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill(); }
     x.fillStyle = '#0b0a0c'; x.beginPath(); x.moveTo(0, 640); for (let i = 0; i <= 32; i++) x.lineTo(i * 50, 600 - ((i * 73) % 90) - (i > 13 && i < 19 ? 40 : 0)); x.lineTo(W, H); x.lineTo(0, H); x.fill();
-    term(x, ['$ grep champion life.log', ...profile.awards.map((a) => `> ${a.place.toLowerCase()}  ${a.event}`)], 60, 730);
+    title(x, profile.awards[0].place.toUpperCase(), 60, 800, 620, 260, '#ffe1a8'); term(x, ['$ grep champion life.log', ...profile.awards.map((a) => `> ${a.place.toLowerCase()}  ${a.event}`)], 700, 716, 25, 880);
   } else {
     stars(x, 77, 300, W, 600); const low = x.createRadialGradient(1080, 640, 10, 1080, 640, 760); low.addColorStop(0, '#f3d3a0'); low.addColorStop(0.2, '#d99a4a'); low.addColorStop(1, 'rgba(184,122,48,0)'); x.fillStyle = low; x.fillRect(0, 0, W, 640); x.fillStyle = dark; x.fillRect(0, 640, W, 360);
     x.strokeStyle = 'rgba(243,211,160,.5)'; x.lineWidth = 2; for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(1080 - 260 + i * 34, 664 + i * 16); x.lineTo(1080 + 260 - i * 34, 664 + i * 16); x.stroke(); } x.fillStyle = dark; x.fillRect(1076, 566, 9, 74); x.beginPath(); x.arc(1080, 556, 11, 0, 7); x.fill();
-    term(x, ['$ ping yunus', 'open to internships and hackathon teams', '> linkedin.com/in/yunus-been-hashem-7632b3444', '> github.com/yunuszoro46-sketch'], 60, 780);
+    title(x, 'SAY HELLO', 60, 780, 620, 250); term(x, ['$ ping yunus', 'open to internships and hackathon teams', '> linkedin.com/in/yunus-been-hashem-7632b3444', '> github.com/yunuszoro46-sketch'], 62, 836, 32);
   }
 }
 
@@ -133,9 +101,28 @@ export async function makeBoards(boards: Board[], scale: number, anisotropy: num
       beam(0.5, 22, 0.5, s * 7, -BOARD_H / 2 - 9, -2.2, s * 0.62);
       beam(0.6, BOARD_H + 4, 0.6, s * (BOARD_W / 2 + 0.9), 0, -0.4);
     }
+    // Behind the picture: ribs, a walkway, cooling boxes and the cable down to the street
+    for (let i = 0; i < 8; i++) { const a = -20.3 + i * 5.8; beam(0.34, BOARD_H, 0.9, a, 0, -1.6); if (i < 7) for (let j = 0; j < 4; j++) beam(0.18, 9, 0.18, a + 2.9, -10.6 + j * 7.1, -1.9, (i + j) % 2 ? 0.68 : -0.68); }
+    for (const y of [-12.6, -4.6, 4.6, 12.6]) beam(BOARD_W, 0.4, 0.7, 0, y, -1.8);
+    beam(BOARD_W - 2, 0.16, 2.6, 0, -8.6, -3.2); for (const y of [-7.6, -6.8]) beam(BOARD_W - 2, 0.09, 0.09, 0, y, -4.4); for (let i = 0; i < 12; i++) beam(0.1, 1.9, 0.1, -21.4 + i * 3.89, -7.7, -4.4);
+    for (let i = 0; i < 5; i++) { beam(4.2, 2.9, 1.7, -17 + i * 8.5, i % 2 ? 9 : 0.4, -2.6); beam(3.4, 2.1, 0.3, -17 + i * 8.5, i % 2 ? 9 : 0.4, -3.6); } for (const s of [-1, 1]) beam(0.42, 40, 0.42, s * 15.4, -BOARD_H / 2 - 9, -3.1);
     beam(BOARD_W + 4, 0.35, 3, 0, -BOARD_H / 2 - 1.6, 1);
     beam(BOARD_W + 4, 0.12, 0.12, 0, -BOARD_H / 2 - 0.2, 2.4);
     for (let i = 0; i < 5; i++) { beam(0.18, 0.18, 4.4, -18 + i * 9, BOARD_H / 2 + 1.8, 1.6); beam(1.6, 0.4, 0.7, -18 + i * 9, BOARD_H / 2 + 1.7, 3.8); }
+
+    // The lit side of the machinery: work lamps, vents, and small lights that say the panels are alive
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_W + 1.4, BOARD_H + 1.4), new THREE.ShaderMaterial({
+      uniforms: { ...shared, uC: { value: new THREE.Color(stops.find((s) => s.id === b.id)!.color) } },
+      vertexShader: 'varying vec2 vP; varying vec3 vWp; void main(){ vP = position.xy; vWp = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vWp, 1.); }',
+      fragmentShader: /* glsl */ `uniform vec3 uC; uniform float uTime; varying vec2 vP; varying vec3 vWp; ${NOISE}${HAZE}
+        void main(){ vec2 cell = floor(vP / vec2(5.8, 4.6) + .5), f = abs(fract(vP / vec2(5.8, 4.6) + .5) - .5); float k = hash2(cell + 9.), px = fwidth(vP.y);
+          float seam = smoothstep(.485, .47, max(f.x, f.y)), vent = k > .55 ? mix(.55 + .45 * step(.5, fract(vP.y * 2.4)), .78, smoothstep(.15, .5, px * 2.4)) : 1.;
+          float rust = fbm(vP * vec2(.35, .12) + 3.); vec3 base = mix(vec3(.016,.018,.021), vec3(.034,.021,.013), smoothstep(.45, .75, rust)) * seam * vent;
+          float lamp = 0.; for(int i = 0; i < 4; i++){ vec2 q = vP - vec2(-17. + float(i) * 11.3, 11.6); lamp += exp(-length(q * vec2(1., .55)) * .20) * step(q.y, 1.) * (i == 2 ? .35 + .65 * step(.12, hash1(floor(uTime * 9.))) : 1.); }
+          vec3 c = base * (.5 + lamp * vec3(5.6, 3.6, 2.0)) + base * uC * 2.;
+          vec2 led = vP - (cell * vec2(5.8, 4.6) + vec2(2.1, 1.6)); float on = step(.35, fract(uTime * (.3 + k * .6) + k * 9.)); c += (k > .8 ? vec3(1.,.25,.08) : vec3(.12,.75,.42)) * smoothstep(.17, .08, length(led)) * on * 1.1 * step(.35, k);
+          gl_FragColor = vec4(applyHaze(c, vWp), 1.); }`,
+    })); back.position.set(b.pos.x - b.normal.x * 1.24, b.pos.y, b.pos.z - b.normal.z * 1.24); back.rotation.y = b.yaw + Math.PI; group.add(back);
 
     // The board throws its own colour into the haze
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_W * 2.1, BOARD_H * 2.3), glow({

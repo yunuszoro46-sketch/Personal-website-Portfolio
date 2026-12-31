@@ -44,31 +44,25 @@
     <div id="hud" hidden>
       <nav id="stops" aria-label="Billboards"></nav>
       <div id="tools">
-        <button id="tour" class="tool" aria-pressed="false">Tour</button>
-        <button id="view-btn" class="tool">Inside</button>
-        <button id="photo" class="tool">Postcard</button>
-        <button id="sound" class="tool" aria-pressed="true">Sound</button>
-        <input id="vol" type="range" min="0" max="100" aria-label="Volume">
-        <button id="help" class="tool" aria-expanded="false" aria-controls="keys">Controls</button>
-        <button class="tool" data-page>Page</button>
+        <button id="tour" class="tool"  title="Let the car drive (T)" aria-label="Tour" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></button>
+        <button id="view-btn" class="tool" title="Change view (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+        <button id="photo" class="tool" title="Take a postcard (P)" aria-label="Postcard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h4l1.6-2.5h6.8L17 7.5h4v11.500H3z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+        <button id="sound" class="tool" title="Sound (M)" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500l5 4v-13l-5 4z"/><path class="on" d="M15.800 9a4.500 4.500 0 010 6M18.300 6.500a8 8 0 010 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+        <button id="mix-btn" class="tool" aria-expanded="false" aria-controls="mix" title="Volumes (N)" aria-label="Volumes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v5M6 13.500v6.500M12 4v9.500M12 18v2M18 4v2.500M18 11v9"/><circle cx="6" cy="11.200" r="2"/><circle cx="12" cy="15.800" r="2"/><circle cx="18" cy="8.800" r="2"/></svg></button>
+        <button id="help" class="tool" aria-expanded="false" aria-controls="keys" title="Controls (H)" aria-label="Controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="6.500" width="19" height="11" rx="1.500"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.500 14h9"/></svg></button>
+        <button class="tool" data-page title="Read it as a page" aria-label="Page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9.500 11h6M9.500 14.500h6"/></svg></button>
       </div>
-      <div id="speed" aria-hidden="true"><b>0</b><span>km/h</span><em>0 m</em></div>
       <button id="prompt" hidden></button>
       <p id="note" role="status"></p>
-      <p id="years" aria-live="off" hidden></p>
       <div id="keys" hidden></div>
+      <div id="mix" role="group" aria-label="Volumes" hidden><label>Everything<input type="range" name="master" min="0" max="100"><output></output></label><label>Music<input type="range" name="music" min="0" max="100"><output></output></label><label>Your car<input type="range" name="car" min="0" max="100"><output></output></label><label>City<input type="range" name="city" min="0" max="100"><output></output></label></div>
       <div id="touch" aria-hidden="true">
         <div id="stick"><i></i></div>
-        <div id="pads"><button data-k="up" tabindex="-1">Up</button><button data-k="boost" tabindex="-1">Boost</button><button data-k="down" tabindex="-1">Down</button></div>
+        <div id="pads"><button data-k="up" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button><button data-k="boost" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l7-7 7 7M5 19l7-7 7 7"/></svg></button><button data-k="down" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></div>
       </div>
     </div>
 
     <aside id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden></aside>
-    <section id="end" role="dialog" aria-modal="true" aria-label="All billboards read" hidden>
-      <p class="weight">See you, space cowboy…</p>
-      <p>That was every billboard. If something caught your eye, I would like to hear about it.</p>
-      <div class="row"><button class="btn hot" id="end-contact">Contact me</button><button class="btn" id="end-again">Keep driving</button><button class="btn" id="end-fall">Fall into the black hole</button></div>
-    </section>
   </div>
 
   <main id="page"><!--portfolio--></main>

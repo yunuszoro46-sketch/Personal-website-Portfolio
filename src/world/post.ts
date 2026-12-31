@@ -10,7 +10,7 @@ export function makePost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples }));
   const world = new RenderPass(scene, camera); composer.addPass(world);
   composer.addPass(cabin);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.75, 0.62);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.30, 0.82, 0.85);
   // One broken pixel (infinity, or not a number) would be spread over the whole screen by the bloom, so it is dropped here and in the film pass
   const bright = bloom.materialHighPassFilter; bright.fragmentShader = bright.fragmentShader.replace(/65504\.0 \);/, '65504.0 ); if(!(texel.r + texel.g + texel.b < 200.)) texel = vec4(0., 0., 0., 1.);');
   if (!bright.fragmentShader.includes('< 200.')) console.warn('Bloom guard not applied: three.js changed its shader');
@@ -41,7 +41,7 @@ export function makePost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
       }
       void main(){
         vec2 c = vUv - .5; float r2 = dot(c, c);
-        float split = (.0022 + uShake * .012) * (r2 * 4. + .1);
+        float split = (.0007 + uShake * .012) * (r2 * 4. + .05);
         vec3 col = vec3(pix(vUv + c * split).r, pix(vUv).g, pix(vUv - c * split).b);
         if(uSpeed > .02){
           vec3 acc = col; float jit = h(gl_FragCoord.xy + uTime);
@@ -55,13 +55,14 @@ export function makePost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
         col = aces(col);
         // Grade: teal shadows, warm highlights
         float l = dot(col, vec3(.2126,.7152,.0722));
-        col = max(mix(vec3(l), col, 1.08), 0.);
-        col = mix(col, col * vec3(.86,1.02,1.08), (1. - smoothstep(0., .5, l)) * .7);
-        col = mix(col, col * vec3(1.05,1.,.90), smoothstep(.35, 1., l));
-        col = max(col - .0012, 0.);
+        // The brightest colours give way to white, as they do on film, and the shadows keep a trace of cold
+        col = max(mix(vec3(l), col, .98 - .22 * smoothstep(.45, 1., l)), 0.);
+        col = mix(col, col * vec3(.90,1.01,1.05), (1. - smoothstep(0., .4, l)) * .7);
+        col = mix(col, col * vec3(1.05,1.,.91), smoothstep(.30, 1., l));
+        col = max(col - .0010, 0.);
         col *= 1. - smoothstep(.16, .62, dot(c * vec2(1., .9), c * vec2(1., .9))) * .75;
         col = pow(max(col, 0.), vec3(1. / 2.2));
-        col += (h(gl_FragCoord.xy + fract(uTime) * 91.) - .5) * .036;
+        col += (h(gl_FragCoord.xy + fract(uTime) * 91.) - .5) * .026 * (1. - .5 * l);
         gl_FragColor = vec4(mix(col * (shut ? 1. : uFade), vec3(1.,.97,.92), uWhite), 1.);
       }`,
   }));

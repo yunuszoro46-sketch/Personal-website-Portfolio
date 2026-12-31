@@ -32,11 +32,11 @@ export const shared = {
 
 export interface Mood { low: number[]; warm: number[]; dens: number }
 export const MOODS: Record<DistrictId, Mood> = {
-  boulevard: { low: [0.0036, 0.0085, 0.0165], warm: [0.092, 0.030, 0.011], dens: 0.72 },
-  memory: { low: [0.105, 0.034, 0.013], warm: [0.25, 0.082, 0.024], dens: 1.15 },
-  machine: { low: [0.0085, 0.0115, 0.0150], warm: [0.042, 0.021, 0.013], dens: 1.5 },
+  boulevard: { low: [0.0150, 0.0235, 0.0285], warm: [0.150, 0.056, 0.019], dens: 1.0 },
+  memory: { low: [0.150, 0.056, 0.020], warm: [0.27, 0.098, 0.030], dens: 1.3 },
+  machine: { low: [0.0190, 0.0235, 0.0265], warm: [0.066, 0.036, 0.020], dens: 1.5 },
   underground: { low: [0.012, 0.072, 0.030], warm: [0.020, 0.105, 0.040], dens: 1.55 },
-  skyline: { low: [0.0060, 0.026, 0.072], warm: [0.060, 0.036, 0.046], dens: 0.62 },
+  skyline: { low: [0.0110, 0.034, 0.062], warm: [0.085, 0.048, 0.036], dens: 0.85 },
 };
 let held: Partial<Sky> = {};
 /** For checks: hold some of the weather still, or let go with `null`. */
@@ -109,7 +109,10 @@ vec3 applyHaze(vec3 col, vec3 wp){
   vec3 d = wp - cameraPosition; float L = length(d); d /= max(L, .001);
   float y0 = max(cameraPosition.y, 0.), y1 = max(wp.y, 0.);
   float dens = (.00055 + .0020 * exp(-.5 * (y0 + y1) * .014)) * uDens;
-  return mix(col, hazeColor(d), 1. - exp(-max(L - 14., 0.) * dens));
+  float k = 1. - exp(-max(L - 14., 0.) * dens);
+  // The smog is lit from below: every lamp in the street hangs in it, and it thins out upward
+  vec3 air = hazeColor(d); air += air * vec3(2.1,1.5,1.05) * exp(-(y1 + .35 * y0) * .026);
+  return mix(col, air, k);
 }
 /* Same borders as core/districts.ts: x memory, y machine, z underground, w skyline. */
 vec4 zones(vec3 wp){

@@ -2,21 +2,16 @@ import { DISTRICT_NAMES, districtAt, type DistrictId } from './districts';
 import { regionAt, type Region } from './outland';
 
 /** Every place that has its own music. */
-export type Scene = DistrictId | Exclude<Region, 'city'> | 'trip';
-export const SCENES = [...(Object.keys(DISTRICT_NAMES) as DistrictId[]), 'desert', 'shore', 'trip'] as Scene[];
+export type Scene = DistrictId | Exclude<Region, 'city' | 'sea'> | 'trip';
+export const SCENES = [...(Object.keys(DISTRICT_NAMES) as DistrictId[]), 'desert', 'shore', 'maze', 'trip'] as Scene[];
 
 export const sceneAt = (x: number, z: number, riding = false): Scene => {
   if (riding) return 'trip';
-  const r = regionAt(x, z); return r === 'city' ? districtAt(x, z) : r;
+  const r = regionAt(x, z); return r === 'city' ? districtAt(x, z) : r === 'sea' ? 'skyline' : r;
 };
 
-/** Seconds in a new place before its music starts: crossing a corner should not change the song. */
+/** Seconds in a new place before its music starts: crossing a corner should not change the harmony. */
 export const SETTLE = 2.5;
-/** Seconds for one song to melt into the next. */
-export const MELT = 10;
-/** Seconds a song takes to fade away at its end and to come back at its start, so it never jumps when it repeats. */
-export const EDGE = 5;
-export const edge = (t: number, length: number) => { if (!(length > EDGE * 3)) return 1; const k = Math.min(1, Math.max(0, Math.min(t, length - t) / EDGE)); return Math.sin((k * Math.PI) / 2); };
 
 /** Remembers which place the ear is in; a trip starts at once. */
 export class Ear {
@@ -27,6 +22,3 @@ export class Ear {
     return this.scene;
   }
 }
-
-/** Loudness of the new and the old song, `k` 0 to 1 through the change. Together they always carry the same power. */
-export const melt = (k: number): [number, number] => { const a = Math.min(1, Math.max(0, k)) * Math.PI / 2; return [Math.sin(a), Math.cos(a)]; };

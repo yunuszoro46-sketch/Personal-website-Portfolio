@@ -1,3 +1,4 @@
+import { dipAt, openSea } from '../core/planet';
 import * as THREE from 'three';
 import { rng } from '../core/math';
 import { NOISE, NO_REFLECT, shared } from './atmosphere';
@@ -12,12 +13,14 @@ const SKY = 'vec4 sky(vec3 p){ return (projectionMatrix * vec4(mat3(viewMatrix) 
 const over = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
 type Vision = { mesh: THREE.Mesh; on: THREE.IUniform<number>; ext: Record<string, THREE.IUniform> };
 
+/** The horizon sinks as the camera climbs, and what stands on it sinks too. */
+const dip = { value: 0 };
 /** A picture that stands on the horizon at `deg` from north. `p.y` is height above it. `body` sets light `c` and cover `a`. */
 function stand(deg: number, w: number, h: number, body: string, head = '', ext: Record<string, THREE.IUniform> = {}): Vision {
   const on = { value: 0 }, a = (deg * Math.PI) / 180, mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, h + 0.06).translate(0, (h - 0.06) / 2, 0), new THREE.ShaderMaterial({
-    ...over, side: THREE.DoubleSide, uniforms: { ...shared, uOn: on, ...ext }, vertexShader: `uniform float uTurn; varying vec2 vP; ${SKY} void main(){ vP = position.xy; float s = sin(uTurn), c = cos(uTurn); gl_Position = sky(vec3(s + c * position.x, position.y, -c + s * position.x)); }`,
+    ...over, side: THREE.DoubleSide, uniforms: { ...shared, uOn: on, uDip: dip, ...ext }, vertexShader: `uniform float uTurn, uDip; varying vec2 vP; ${SKY} void main(){ vP = position.xy; float s = sin(uTurn), c = cos(uTurn); gl_Position = sky(vec3(s + c * position.x, position.y - uDip, -c + s * position.x)); }`,
     fragmentShader: `varying vec2 vP; uniform float uTime, uOn, uAge, uSeed; ${NOISE} ${head} void main(){ vec2 p = vP; vec3 c = vec3(0.); float a = 0., t = uTime; ${body}
-      float k = uOn * smoothstep(1., .74, abs(vP.x) / ${w.toFixed(3)}) * smoothstep(${h.toFixed(3)}, ${(h * 0.74).toFixed(3)}, vP.y); c = max(c, 0.); c /= 1. + .55 * max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * k, clamp(a, 0., 1.) * k); }`,
+      float k = uOn * pow(smoothstep(1., .55, abs(vP.x) / ${w.toFixed(3)}), 2.) * smoothstep(${h.toFixed(3)}, ${(h * 0.74).toFixed(3)}, vP.y); c = max(c, 0.); c /= 1. + .55 * max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * k, clamp(a, 0., 1.) * k); }`,
   })); (mesh.material as THREE.ShaderMaterial).uniforms.uTurn = { value: a };
   mesh.frustumCulled = false; mesh.renderOrder = -5; mesh.layers.set(NO_REFLECT); mesh.visible = false; return { mesh, on, ext };
 }
@@ -108,7 +111,7 @@ export function makeVisions(light: boolean, calm: boolean) {
     /** A bolt somewhere in the sky, never in the north, and sometimes the red light far above it. Returns how far off it is, 0..1. */
     strike(random: () => number): number { if (calm) return random(); seed.value = Math.floor(random() * 400); age.value = 0; const far = random(), t = (bolt.mesh.material as THREE.ShaderMaterial).uniforms.uTurn; t.value = 1.05 + random() * 4.2; if (random() < 0.6) age2.value = -0.12; return far; },
     update(dt: number, cam: THREE.Vector3) {
-      age.value += dt; age2.value += dt; const desert = step(560, 900, cam.x), storm = shared.uStorm.value, snow = shared.uSnow.value; clear.value = (1 - snow * 0.5) * (1 - shared.uCloud.value * 0.45) * (1 - storm * 0.35);
+      age.value += dt; age2.value += dt; dip.value = dipAt(cam.y); const desert = step(560, 900, cam.x) * (1 - openSea(cam.x, cam.z)), storm = shared.uStorm.value, snow = shared.uSnow.value; clear.value = (1 - snow * 0.5) * (1 - shared.uCloud.value * 0.45) * (1 - storm * 0.35);
       watcher.on.value = shared.uShore.value * 0.95; planet.on.value = desert; mount.on.value = desert * 0.95; red.on.value = step(0.15, 0.8, snow) * (1 - desert); jelly.on.value = age2.value < 5 ? step(0.2, 0.6, storm) : 0; bolt.on.value = age.value < 2 ? step(0.2, 0.6, storm) : 0;
       for (const v of all) v.mesh.visible = v.on.value > 0.01;
     },

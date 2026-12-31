@@ -74,26 +74,32 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 /* the bars stay out of the way: they come when the mouse goes to the top, a finger taps there, or the keyboard gets there */
 :is(#stops, #tools), #hud::before { opacity: 0; transition: opacity .45s .1s; }
 #hud :is(#stops, #tools) :is(button, input) { pointer-events: none; }
-:is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(#keys:not([hidden]))) :is(#stops, #tools), :is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(#keys:not([hidden])))::before { opacity: 1; transition: opacity .2s; }
-:is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(#keys:not([hidden]))) :is(#stops, #tools) :is(button, input) { pointer-events: auto; }
+:is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(:is(#keys, #mix):not([hidden]))) :is(#stops, #tools), :is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(:is(#keys, #mix):not([hidden])))::before { opacity: 1; transition: opacity .2s; }
+:is(.bars #hud, #hud:has(:is(#stops, #tools) :focus-visible), #hud:has(:is(#keys, #mix):not([hidden]))) :is(#stops, #tools) :is(button, input) { pointer-events: auto; }
 #hud::after { content: ""; position: absolute; left: 50%; top: max(7px, env(safe-area-inset-top)); width: 44px; height: 3px; margin-left: -22px; background: var(--paper); opacity: .3; transition: opacity .3s; }
 .bars #hud::after, [data-trip] #hud::after { opacity: 0; }
-#speed { position: absolute; left: var(--edge); bottom: max(20px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: end; text-shadow: 0 2px 12px #000; }
-#speed b { grid-row: span 2; font: 400 6.4rem/.78 var(--display); font-variant-numeric: tabular-nums; }
-#speed span, #speed em { font: 400 .85rem/1.3 var(--mono); }
-[data-cam="cabin"] #speed, [data-cam="film"] :is(#speed, #stops) { display: none; }
-#prompt { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 58px; padding: 6px 22px; display: flex; gap: 16px; align-items: center; background: var(--c); color: var(--i); white-space: nowrap; animation: slide .45s var(--out); }
+[data-cam="film"] #stops { display: none; }
+/* What the city says is on its road signs (world/roadsign.ts). Here it is only for screen readers */
+#note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* An unseen area over the sign that offers something */
+#prompt { position: absolute; left: 0; top: 0; background: none; border-radius: 8px; }
+#prompt:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
+/* Inside the black hole: the way out */
+#prompt.out { left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); top: auto; width: 52px; height: 52px; margin-left: -26px; display: grid; place-items: center; border-radius: 50%; background: rgb(11 10 12 / .6); opacity: .75; }
+#prompt.out:is(:hover, :focus-visible) { opacity: 1; }
+#prompt.out[hidden] { display: none; }
+#hud svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px #000); }
+#sound[aria-pressed="true"] .off, #sound[aria-pressed="false"] .on { display: none; }
+/* A billboard's name shows only while it is pointed at */
+#stops button { position: relative; padding: 0; } #stops i { margin-right: 4px; }
+#stops span { position: absolute; left: 0; top: 26px; white-space: nowrap; opacity: 0; transition: opacity .15s; } #stops button:is(:hover, :focus-visible) span { opacity: 1; }
+#stops button:nth-last-child(-n+3) span { left: auto; right: 4px; }
 /* Inside the black hole only the way out stays */
-[data-trip] :is(#speed, #stops, #keys, #pads, #tools > :not(#sound, #photo)) { display: none !important; }
-[data-trip] #note { padding: 10px 14px; background: rgb(11 10 12 / .62); }
-#prompt b { font: 400 2.1rem/1 var(--display); text-transform: uppercase; }
-#prompt:hover { background: var(--paper); color: var(--ink); }
-@keyframes slide { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-#note { position: absolute; left: var(--edge); top: 96px; width: max-content; max-width: min(17em, calc(100% - 32px)); text-align: left; text-shadow: 0 1px 8px #000, 0 0 2px #000; opacity: 0; transition: opacity .35s; }
-#note.on { opacity: 1; }
-#note.code { font-family: var(--mono); color: #8fe8b0; } #note.code b { color: #6fd3f2; }
-#note b { display: block; font: 400 1.25rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--amber); }
-#vol { width: 76px; height: 44px; margin: 0 6px 0 0; accent-color: var(--amber); pointer-events: auto; cursor: pointer; }
+[data-trip] :is(#stops, #keys, #pads, #tools > :not(#sound, #mix-btn, #photo)) { display: none !important; }
+#mix { position: absolute; right: var(--edge); top: 82px; width: 290px; padding: 10px 20px; background: rgb(11 10 12 / .88); }
+#mix label { display: grid; grid-template-columns: 86px 1fr 34px; gap: 10px; align-items: center; }
+#mix input { width: 100%; height: 44px; margin: 0; accent-color: var(--amber); cursor: pointer; }
+#mix output { font-family: var(--mono); font-size: .85rem; text-align: right; }
 #keys { position: absolute; right: var(--edge); top: 82px; width: 290px; padding: 18px 20px; background: rgb(11 10 12 / .88); }
 #keys dl { display: grid; grid-template-columns: 92px 1fr; gap: 5px 12px; }
 #keys dt { font-family: var(--mono); color: var(--amber); }
@@ -115,7 +121,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .links a { display: inline-flex; align-items: center; min-height: 48px; padding: 6px 18px 4px; font: 400 1.45rem/1 var(--display); text-transform: uppercase; letter-spacing: .02em; text-decoration: none; background: var(--ink); color: var(--paper); }
 .links a:hover { background: var(--paper); color: var(--ink); }
 .credit { margin-top: 20px; }
-.credit a { color: inherit; display: inline-block; padding-block: 10px; }
 .links.big a { font-size: 2.2rem; min-height: 64px; padding-inline: 24px; }
 .sheet dl { margin-top: 24px; max-width: 62ch; }
 .sheet dl div { padding: 12px 0; border-top: 3px solid var(--i); }
@@ -126,11 +131,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #panel .close { position: sticky; top: 14px; float: right; z-index: 2; min-height: 44px; padding: 7px 16px 5px; font: 400 1.3rem/1 var(--display); text-transform: uppercase; background: var(--ink); color: var(--paper); }
 #panel .close:hover { background: var(--paper); color: var(--ink); }
 
-#end { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 18px; text-align: right; padding: var(--edge); padding-bottom: max(var(--edge), env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(7 6 8 / .9)); }
+@keyframes slide { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .weight { font: italic 400 clamp(1.7rem, 4.2vw, 3.2rem)/1.15 'Times New Roman', Tinos, 'Liberation Serif', Georgia, serif; color: #f4f4f2; }
-#years { position: absolute; left: 50%; bottom: max(15vh, 118px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); text-align: center; font-variant-numeric: tabular-nums; } #years sup { font-size: .75em; line-height: 0; }
-#years.weight { bottom: 66%; }
-#end p { max-width: 30em; } #end .weight { max-width: none; }
 
 /* The plain page */
 #page header { padding: clamp(24px, 5vw, 72px) var(--edge); }
@@ -152,44 +154,30 @@ html:not(.js) [data-play] { display: none; }
 
 /* Touch and small screens */
 .coarse #touch { display: block; }
-.coarse #speed { left: 50%; transform: translateX(-50%); bottom: max(34px, env(safe-area-inset-bottom)); display: block; text-align: center; }
-.coarse #speed b { display: block; font-size: 3.6rem; min-width: 0; } .coarse #speed em { display: none; }
 #stick { position: absolute; left: 20px; bottom: max(26px, env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 50%; border: 3px solid rgb(244 234 214 / .55); background: rgb(11 10 12 / .35); pointer-events: auto; touch-action: none; }
 #stick i { position: absolute; inset: 34px; border-radius: 50%; background: var(--amber); }
 #pads { position: absolute; right: 16px; bottom: max(26px, env(safe-area-inset-bottom)); display: grid; gap: 8px; }
 #pads button { min-width: 84px; min-height: 48px; padding-top: 3px; background: rgb(11 10 12 / .6); font: 400 1.35rem/1 var(--display); text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; }
 #pads [data-k="boost"] { background: var(--red); }
 #pads button:active { background: var(--paper); color: var(--ink); }
-.coarse #prompt { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 184px); }
-.coarse #note { left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); text-align: center; top: auto; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 252px); }
-.coarse [data-cam="cabin"] #note, [data-cam="cabin"].coarse #note { bottom: auto; top: 108px; left: 16px; transform: none; text-align: left; }
-[data-cam="cabin"].coarse #speed, [data-cam="film"].coarse #speed { display: none; }
 @media (max-width: 1080px) {
-  #stops button { padding-right: 0; } #stops span { display: none; }
+  #stops button { padding-right: 0; }
   #stops { width: min(46vw, 420px); } #stops button { flex: 1; min-width: 0; } #stops i { margin-right: 3px; }
 }
 @media (max-width: 700px) {
   #stops { left: 10px; right: 10px; width: auto; top: max(10px, env(safe-area-inset-top)); }
   #tools { left: 6px; right: 6px; top: calc(max(10px, env(safe-area-inset-top)) + 34px); }
   .tool { flex: 1 1 auto; padding: 0 3px; font-size: .84rem; }
-  #vol { display: none; } #note { top: 108px; left: 16px; }
-  #keys { right: 10px; left: 10px; width: auto; top: 104px; }
+  :is(#keys, #mix) { right: 10px; left: 10px; width: auto; top: 104px; }
   #title h1, #title p { left: 0; right: 0; text-align: center; } #title h1 { bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 1.6em); }
-  #speed b { font-size: 4.6rem; }
 }
 @media (max-height: 520px) {
-  .coarse #note { top: 64px; bottom: auto; left: var(--edge); transform: none; text-align: left; max-width: 40vw; }
-  .coarse #speed { left: calc(var(--edge) + 150px); transform: none; }
-  .coarse #prompt { bottom: 14px; }
   .coarse #stick { width: 112px; height: 112px; } .coarse #stick i { inset: 30px; }
 }
-.coarse #note { padding: 6px 10px; background: rgb(11 10 12 / .66); }
-/* The help card gets clear space on a phone */
-@media (orientation: portrait) { [data-cam="cabin"].coarse #hud:has(#keys:not([hidden])) #note { top: 324px; max-width: calc(100% - 32px) !important; } }
 @media (max-height: 520px) {
   #start span { top: calc(100% + 8px); font-size: 1.9rem; }
   #title .row { top: calc(40% + var(--r) + 54px); }
   #title h1, #title p { bottom: auto; top: max(var(--edge), env(safe-area-inset-top)); max-width: 11em; text-align: left; } #title h1 { left: var(--edge); right: auto; } #title p { left: auto; right: var(--edge); text-align: right; }
 }
-@media (max-height: 520px) { .coarse #keys { right: calc(var(--edge) + 104px); } }
+@media (max-height: 520px) { .coarse :is(#keys, #mix) { right: calc(var(--edge) + 104px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
