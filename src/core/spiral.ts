@@ -34,13 +34,19 @@ const WIDE = 12;
 export function nearestWay(way: V3[], p: V3): { i: number; d: number } {
   let i = -1, d = Infinity; way.forEach((w, j) => { const q = Math.hypot(w.x - p.x, w.y - p.y, w.z - p.z); if (q < d) { d = q; i = j; } }); return { i, d };
 }
+/** Is there light here to ride, with some of it left ahead? */
+export function lightNear(way: V3[], p: V3, yaw: number): boolean {
+  const { i, d } = nearestWay(way, p); if (d > WIDE) return false;
+  const a = way[Math.max(0, i - 1)], b = way[Math.min(way.length - 1, i + 1)];
+  return ((b.x - a.x) * Math.sin(yaw) - (b.z - a.z) * Math.cos(yaw) < 0 ? i : way.length - 1 - i) > 12;
+}
 /**
- * The light carries a car along, whichever way it is facing. Steering, climbing or braking lets go of it at once.
+ * The light carries a car along once its driver has asked for it (`free`), whichever way it is facing. Steering, climbing or braking lets go of it at once.
  * Changes the car; returns how strongly it is held, 0..1.
  */
 export function carry(c: Car, way: V3[], hold: number, free: boolean, dt: number): number {
   const { i, d } = nearestWay(way, c.pos), a = way[Math.max(0, i - 1)], b = way[Math.min(way.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), yaw = Math.atan2(b.x - a.x, -(b.z - a.z)), off = wrapAngle(yaw - c.yaw), back = Math.abs(off) > Math.PI / 2, s = back ? -1 : 1, turn = wrapAngle(back ? off + Math.PI : off);
-  const ends = clamp(Math.min(i, way.length - 1 - i) / 8, 0, 1), k = damp(hold, free && d < WIDE && Math.abs(turn) < 0.9 && c.speed > 4 ? ends : 0, free ? 1.6 : 7, dt); if (k < 0.002 || d > WIDE * 2) return k < 0.002 ? 0 : k;
+  const ends = clamp((back ? i : way.length - 1 - i) / 8, 0, 1), k = damp(hold, free && d < WIDE ? ends : 0, free ? 1.6 : 7, dt); if (k < 0.002 || d > WIDE * 2) return k < 0.002 ? 0 : k;
   const w = way[i], v = 52 * k * s * dt; c.pos.x += ((b.x - a.x) / l) * v; c.pos.y += ((b.y - a.y) / l) * v; c.pos.z += ((b.z - a.z) / l) * v;
   // Toward the middle, but only sideways, or it would tug from point to point
   const t = ((w.x - c.pos.x) * (b.x - a.x) + (w.y - c.pos.y) * (b.y - a.y) + (w.z - c.pos.z) * (b.z - a.z)) / (l * l), e = k * (1 - Math.exp(-dt * 1.7));

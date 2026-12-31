@@ -47,7 +47,7 @@ import { makeDream } from './world/dream';
 import { makeJournal } from './world/journal';
 import { makeMonuments } from './world/monuments';
 import { makeYard } from './world/yard';
-import { around, DOORS, gatesSeen, pass, driveOff, throughDoor, tieKnot, universe } from './core/doors';
+import { beyond, doorNear, DOORS, driveOff, edgeNear, gatesSeen, leads, HOME, origin, outlet, pass, stray, tieKnot, universe, wayIn } from './core/doors';
 import { ANGELS } from './data/angels';
 import { SUNS } from './data/suns';
 import { hourNear, placeHours, planFleets } from './core/hours';
@@ -58,7 +58,7 @@ import { makeChamber } from './world/chamber';
 import { makeChess } from './world/chess';
 import { makeForms } from './world/forms';
 import { makeCosmos } from './world/cosmos';
-import { carry, planWay } from './core/spiral';
+import { carry, lightNear, planWay } from './core/spiral';
 import { makeSpiral } from './world/spiral';
 import { makeLibrary } from './world/library';
 import { makeSponge } from './world/sponge';
@@ -87,7 +87,7 @@ import { makeNewYear } from './world/newyear';
 import { makeDrift, makeRain, makeSearchlights, makeSnow, makeSteam, sweep } from './world/weather';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const SAVE = 'night-drive-seen', ART = 'night-drive-art', HUNT = 'night-drive-cicadas', GATES = 'night-drive-gates', ROUNDS = 'night-drive-rounds', LOST = 'night-drive-lost', SKY = 'night-drive-sky', TAPE = 'night-drive-tape', HOURS = 'night-drive-hours';
+const SAVE = 'night-drive-seen', ART = 'night-drive-art', HUNT = 'night-drive-cicadas', GATES = 'night-drive-gates', ORIGIN = 'night-drive-origin', ROUNDS = 'night-drive-rounds', LOST = 'night-drive-lost', SKY = 'night-drive-sky', TAPE = 'night-drive-tape', HOURS = 'night-drive-hours';
 /** The colour a place leaves in your eyes, for the way between two of them. */
 const TONES: Record<DistrictId | 'desert' | 'shore' | LegId, [number, number, number]> = {
   boulevard: [0.95, 0.34, 0.1], memory: [1, 0.46, 0.12], machine: [0.24, 0.32, 0.42], underground: [0.06, 0.8, 0.3], skyline: [0.08, 0.26, 0.95], desert: [0.16, 0.36, 0.8], shore: [0.8, 0.1, 0.08],
@@ -145,7 +145,7 @@ export async function boot(giveUp: () => void) {
   const figure = makeFigure(coarse ? 0.6 : 1), moth = makeMoth(coarse), model = makeCar();
   scene.add(figure.mesh, moth.group, model.group);
   const dials = screen(860, 240), aux = screen(512, 480), signal = screen(528, 298), cabin = new Cabin(dials, signal, aux); scene.add(cabin.mask);
-  tieKnot(Math.floor(Math.random() * 1e9), (store.get(GATES) ?? '').split(',').filter(Boolean).map(Number));
+  tieKnot(Math.floor(Math.random() * 1e9), (store.get(GATES) ?? '').split(',').filter(Boolean).map(Number), store.get(ORIGIN) ?? '');
   const cosmos = makeCosmos(coarse, calm); scene.add(cosmos.group);
   const places = known(ids), stars = makeConstellation(places, coarse, calm), echoes = makeEchoes(model.group, coarse); scene.add(stars.mesh, echoes.group); const fires = makeNewYear(coarse, calm); scene.add(fires.mesh); let festival = -1;
   const gates = makeGates(coarse, (eye, target, beyond) => {
@@ -174,7 +174,7 @@ export async function boot(giveUp: () => void) {
   const camCut = () => { pull = cabin.enabled && cam === 'chase' && !calm ? 0 : 1; model.inside(inCabin()); cabin.enabled = cabin.mask.visible = inCabin(); chase = 1; look.yaw = look.pitch = 0; document.documentElement.dataset.cam = cam; $('view-btn').textContent = CAMS[cam]; $('view-btn').setAttribute('aria-label', `Camera: ${CAMS[cam]}. Press for the next one`); snap = true; };
   let snap = false, rushed = 0;
   // The trip through the black hole: `cover` is the dark in front of it, `ride` is set while it runs
-  type TripKit = typeof import('./world/trip'); let kit: Promise<{ trip: import('./world/trip').Trip; carAt: TripKit['carAt'] }> | null = null, ride: { t: number; leg: string; rider: Rider; from: Cam; trip: import('./world/trip').Trip; carAt: TripKit['carAt'] } | null = null, falling = false, armed = true, cover = 0;
+  type TripKit = typeof import('./world/trip'); let kit: Promise<{ trip: import('./world/trip').Trip; carAt: TripKit['carAt'] }> | null = null, ride: { t: number; leg: string; rider: Rider; from: Cam; trip: import('./world/trip').Trip; carAt: TripKit['carAt'] } | null = null, falling = false, cover = 0;
   const boardOf = (id: string) => boards.find((b) => b.id === id)!;
   /** Outside the city there are no districts: the wide sky of the skyline goes on. */
   const zoneOf = (): DistrictId => (regionAt(car.pos.x, car.pos.z) === 'city' ? districtAt(car.pos.x, car.pos.z) : 'skyline');
@@ -218,8 +218,8 @@ export async function boot(giveUp: () => void) {
   });
   marks();
   $('keys').innerHTML = coarse
-    ? '<p>Left stick drives and steers. Up and Down change height, Boost goes fast. Tap a billboard to fly to it. Tap the top edge for the list and settings.</p><p>There is no map. Go through a gate and see where you come out.</p>'
-    : '<dl><dt>W S</dt><dd>Drive, brake</dd><dt>A D</dt><dd>Steer</dd><dt>Space C</dt><dd>Up, down</dd><dt>Shift</dt><dd>Boost</dd><dt>E</dt><dd>Read the billboard</dd><dt>T</dt><dd>Tour</dd><dt>V</dt><dd>Change view</dd><dt>M</dt><dd>Sound</dd><dt>P</dt><dd>Take a postcard</dd></dl><p>Arrow keys and game controllers work too. Click any billboard to go there. Move the mouse to the top edge for the list and settings.</p><p>There is no map. Go through a gate and see where you come out.</p>';
+    ? '<p>Left stick drives and steers. Up and Down change height, Boost goes fast. Tap a billboard to fly to it. Tap the top edge for the list and settings.</p><p>There is no map. Glowing rings are portals: drive up to one and choose to go through. Amber leads somewhere new, blue is one you know.</p>'
+    : '<dl><dt>W S</dt><dd>Drive, brake</dd><dt>A D</dt><dd>Steer</dd><dt>Space C</dt><dd>Up, down</dd><dt>Shift</dt><dd>Boost</dd><dt>E</dt><dd>Read a billboard, enter a portal</dd><dt>T</dt><dd>Tour</dd><dt>V</dt><dd>Change view</dd><dt>M</dt><dd>Sound</dd><dt>P</dt><dd>Take a postcard</dd></dl><p>Arrow keys and game controllers work too. Click any billboard to go there. Move the mouse to the top edge for the list and settings.</p><p>There is no map. Glowing rings are portals: drive up to one and choose to go through. Amber leads somewhere new, blue is one you know.</p>';
   let noteTimer = 0;
   const note = (t: string, ms = 4200) => { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(noteTimer); noteTimer = window.setTimeout(() => n.classList.remove('on'), ms); };
   /** Someone on the air: a line of radio, or a voice from a place you are passing. */
@@ -305,7 +305,7 @@ export async function boot(giveUp: () => void) {
   const callOff = () => { fallNo++; falling = false; $('prompt').hidden = true; note('Not yet. The black hole can wait.'); };
   function fallIn() {
     if (falling || ride || mode !== 'drive') return;
-    falling = true; ready = false; armed = false; auto = null; setTour(); setHelp(false); input.clear(); const no = ++fallNo;
+    falling = true; ready = false; auto = null; setTour(); setHelp(false); input.clear(); const no = ++fallNo;
     // A slow network must not look like a crash: say what is happening and offer the way out
     const late = setTimeout(() => { if (no === fallNo && !ready) { leaveKey(); note('Falling. It is a long way down.', 20000); } }, 900);
     void prepare().finally(() => clearTimeout(late)).then(async (k) => {
@@ -313,17 +313,18 @@ export async function boot(giveUp: () => void) {
       while (cover < 1 && no === fallNo) await new Promise((r) => setTimeout(r, 30));
       if (no !== fallNo) return; auto = null; setTour(); if (panel) close(); note('', 1);
       const from = nextCam ?? cam; cam = 'chase'; nextCam = null; dip = 0; camCut(); falling = false; tunnel.show(gates.mirrors(), universe() + 1); ride = { t: 0, leg: '', rider: new Rider(), from, ...k };
-      k.trip.scene.add(model.group, tunnel.mesh); post.world.scene = k.trip.scene; document.documentElement.dataset.trip = ''; near = null; $('stops').querySelectorAll('.here').forEach((q) => q.classList.remove('here'));
+      k.trip.scene.add(model.group, tunnel.mesh); post.world.scene = k.trip.scene; document.documentElement.dataset.trip = ''; near = null; asked = ''; $('stops').querySelectorAll('.here').forEach((q) => q.classList.remove('here'));
       leaveKey();
     }).catch(() => { if (no !== fallNo) return; falling = false; $('prompt').hidden = true; note('The black hole is quiet tonight. Come back in a while.'); });
   }
   function leave() {
     if (!ride) return;
     const { from } = ride; ride = null; years('', 0); scene.add(model.group); post.world.scene = scene; delete document.documentElement.dataset.trip; $('prompt').hidden = true; input.clear();
-    Object.assign(car, newCar()); driveOff(car.pos); before = 0; accel = 0; cam = from; camCut(); setMood({ boulevard: 1 }, 100); arrive = 0; scene.add(tunnel.mesh);
-    // Time starts again, so the drive that began here begins here once more
+    // It never lets go of you in the same place twice, until you have seen them all
+    const out = stray(); Object.assign(car, newCar()); Object.assign(car.pos, out.pos); car.yaw = out.yaw; car.speed = 20; store.set(gatesSeen().join(), GATES); store.set(origin(), ORIGIN); if (out.done) store.set('1', ROUNDS); cosmos.deal(universe()); before = 0; accel = 0; cam = from; camCut(); setMood(airOf(car.pos), 100); setSeason(car.pos, 100, 1); arrive = 0; scene.add(tunnel.mesh);
+    // Time starts again, so the night's first drive sets off once more
     const again = Tape.load(diary.save()); if (again) { past = again; looped = true; } replay = AHEAD;
-    note('Back to zero. The same road, the same rain, a little later.', 5200); onAir = 5; quiet = 0;
+    note(out.done ? 'You have seen it all, and you are back where you were.' : 'Back to zero, but not where you fell in.', 5200); onAir = 5; quiet = 0;
   }
 
   $('start').onclick = () => start(false);
@@ -334,7 +335,7 @@ export async function boot(giveUp: () => void) {
   $('view-btn').onclick = cycleCam;
   $('photo').onclick = () => void photo();
   $('sound').onclick = () => setSound(!audio.on);
-  $('prompt').onclick = () => { if (ride) { cover = 1; leave(); } else if (falling) callOff(); else if (near) open(near); };
+  $('prompt').onclick = () => { if (ride) { cover = 1; leave(); } else if (falling) callOff(); else use(); };
   $('stops').onclick = (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-stop]'); if (b) go(b.dataset.stop!); };
   $('panel').onclick = (e) => { if ((e.target as HTMLElement).closest('[data-close]') || e.target === $('panel')) close(); };
   $('end-contact').onclick = () => { closeEnd(); open('contact'); };
@@ -356,8 +357,8 @@ export async function boot(giveUp: () => void) {
     if (mode === 'title') { if ($('title').hidden) skipIntro(); else if (['Enter', 'KeyE', 'KeyT', 'PadA'].includes(k)) start(k === 'KeyT'); return; }
     if (panel || !$('end').hidden) return;
     if (k === 'KeyP') void photo();
-    if (ride || falling) { if (k === 'KeyM') setSound(!audio.on); return; }
-    if ((k === 'KeyE' || k === 'Enter') && near) open(near);
+    if (ride || falling || going) { if (k === 'KeyM') setSound(!audio.on); return; }
+    if (k === 'KeyE' || k === 'Enter') use();
     if (k === 'KeyT') tour();
     if (k === 'KeyV') cycleCam();
     if (k === 'KeyM') setSound(!audio.on);
@@ -369,7 +370,7 @@ export async function boot(giveUp: () => void) {
     return ray.intersectObjects(boardSet.faces)[0]?.object.userData.id as string | undefined;
   };
   input.onTap = (x, y) => {
-    if (mode !== 'drive' || panel || ride || falling || (coarse && y < BAR_TOUCH)) return;
+    if (mode !== 'drive' || panel || ride || falling || going || (coarse && y < BAR_TOUCH)) return;
     const id = pick(x, y); if (!id) return;
     if (id === near) open(id); else go(id);
   };
@@ -431,7 +432,44 @@ export async function boot(giveUp: () => void) {
 
   const portrait = () => clamp((1.1 - camera.aspect) / 0.65, 0, 1);
 
-  let held = 0;
+  let held = 0, riding = false;
+  /** What the visitor could do right here. The car is never carried off by itself: portals, the black hole, the
+   *  edge of the world and the path of light all wait for a yes. */
+  type Offer = { kind: 'gate'; gate: number; way: number } | { kind: 'edge'; pos: V3 } | { kind: 'hole' } | { kind: 'light' };
+  let offer: Offer | null = null, asked = '', going: { to: Extract<Offer, { kind: 'gate' | 'edge' }>; t: number; from: V3 } | null = null;
+  function offered(): Offer | null {
+    if (mode !== 'drive' || auto || falling || going || panel || arrive > 0) return null;
+    const g = doorNear(car.pos, car.yaw, car.speed); if (g && wayIn(city, car.pos, g.gate)) return { kind: 'gate', ...g };
+    if (near) return null;
+    if (atHole(car.pos)) return { kind: 'hole' };
+    const over = edgeNear(car.pos, car.yaw); if (over) return { kind: 'edge', pos: over };
+    return !riding && held < 0.02 && lightNear(way, car.pos, car.yaw) ? { kind: 'light' } : null;
+  }
+  function wording(o: Offer): [string, string] {
+    if (o.kind === 'hole') return ['Black hole', 'fall in'];
+    if (o.kind === 'light') return ['Path of light', 'ride it'];
+    if (o.kind === 'edge') return ['World’s edge', 'cross over'];
+    return ['Portal', leads(o.gate, o.way) === HOME ? 'go back where you were' : beyond(o.gate, o.way) < universe() ? 'go back' : 'go through'];
+  }
+  /** E, Enter, a tap on the label or the controller's button. */
+  function use() {
+    const o = offer; if (mode !== 'drive' || going || falling || ride || panel) return;
+    if (!o) { if (near) open(near); return; }
+    if (o.kind === 'hole') fallIn();
+    else if (o.kind === 'light') { riding = true; note('Riding the light. Steer to let go.', 3600); }
+    else { going = { to: o, t: 0, from: { ...car.pos } }; riding = false; held = 0; setHelp(false); tunnel.show(o.kind === 'gate' ? gates.mirrors(o.gate, o.way) : gates.mirrors(), universe() + 1); }
+  }
+  /** Drawn into the portal, then out on its other side. */
+  const ENTER = 0.95;
+  function enter(dt: number) {
+    const g = going!; g.t += dt / (calm ? 0.01 : ENTER); const q = Math.min(1, g.t); ahead = q; riding = false;
+    if (g.to.kind === 'gate') { const d = DOORS[g.to.gate], e = q * q, turn = wrapAngle(d.yaw + (g.to.way < 0 ? Math.PI : 0) - car.yaw); car.pos.x = lerp(g.from.x, d.x, e); car.pos.y = lerp(g.from.y, d.y, e); car.pos.z = lerp(g.from.z, d.z, e); car.yaw = wrapAngle(car.yaw + turn * (1 - Math.exp(-6 * dt))); }
+    car.speed = damp(car.speed, Math.max(car.speed, 34), 4, dt); if (q < 1) return;
+    const old = toneOf(car.pos), to = g.to; going = null; ahead = 0; snap = true; arrive = calm ? 0.45 : WAY;
+    if (to.kind === 'gate') { const out = outlet(leads(to.gate, to.way), to.way), shots = gates.mirrors(to.gate, to.way); Object.assign(car.pos, out.pos); car.yaw = out.yaw; tunnel.show(shots, universe() + 1); passed(to.gate, to.way); }
+    else Object.assign(car.pos, to.pos);
+    car.climb = car.yawRate = 0; car.speed = Math.max(car.speed, 26); tunnel.uniforms.uA.value.setRGB(...old); tunnel.uniforms.uB.value.setRGB(...toneOf(car.pos)); cosmos.deal(universe());
+  }
   function drive(dt: number) {
     let k: Controls = input.read();
     if (input.active && auto) { const was = auto.tour; auto = null; setTour(); if (was) note('You have the wheel.'); }
@@ -449,45 +487,28 @@ export async function boot(giveUp: () => void) {
     }
     if (panel) k = auto ? k : idle();
     const n = Math.max(1, Math.ceil(dt / (1 / 60)));
-    // The spiral takes the car along while nobody steers it
-    held = auto || falling || panel ? 0 : carry(car, way, held, !k.steer && !k.lift && k.throttle >= 0, dt);
-    let hit = false; const from = { ...car.pos };
+    // The light carries the car only after the visitor asked for it, and lets go when they steer
+    if (auto || falling || panel || k.steer || k.lift || k.throttle < 0) riding = false;
+    held = auto || falling || panel ? 0 : carry(car, way, held, riding, dt); if (riding && !lightNear(way, car.pos, car.yaw)) riding = false;
+    let hit = false;
     for (let i = 0; i < n; i++) { hit = !!stepCar(car, k, city, dt / n).hit || hit; if (bumpBoards(boards, car.pos, dt / n)) { car.speed *= Math.exp(-4 * dt); hit = true; } }
     if (stepRoad(road, car, dt)) { car.speed *= Math.exp(-3 * dt); hit = true; }
-    // A door leads somewhere else, unless the autopilot is driving
-    // and past the edge of the world you come in on its other side
-    const out = auto || falling ? null : throughDoor(from, car.pos, car.yaw), over = auto || falling || out ? null : around(car.pos, car.yaw);
-    if (out || over) {
-      const old = toneOf(from); Object.assign(car.pos, out?.pos ?? over); if (out) car.yaw = out.yaw; snap = true; arrive = calm ? 0.45 : WAY; const now = toneOf(car.pos);
-      tunnel.uniforms.uA.value.setRGB(...old); tunnel.uniforms.uB.value.setRGB(...now); if (over) armed = false;
-      tunnel.show(gates.mirrors(out?.gate, out?.way), universe() + 1);
-      if (out) passed(out.gate, out.way); cosmos.deal(universe());
-    }
     const back = pageBack(car.pos.x); if (back) { car.pos.x += back; camPos.x += back; camLook.x += back; mothPos.x += back; } // the library has no end
-    driveOff(car.pos); ahead = auto || falling ? 0 : nearing();
-    if (auto || car.pos.z > -640) armed = true; else if (armed && atHole(car.pos)) fallIn();
+    driveOff(car.pos); if (offer?.kind === 'edge') car.speed *= Math.exp(-1.1 * dt); // slow down at the edge
     if (car.pos.z < -330 && !kit) prepare().catch(() => {}); // close enough to need it soon
     if (hit && Math.abs(car.speed) > 14 && shake < 0.05) { shake = jolt = 1; hull = Math.max(0.35, hull - 0.02 - Math.abs(car.speed) * 0.0016); }
     if (!$('keys').hidden && Math.abs(car.speed) > 20 && (drove += dt) > 3.5) setHelp(false);
     return k;
   }
 
-  /** Going through a gate, or over the edge: the light starts to stretch before it and takes `WAY` seconds to settle after. */
+  /** Going through a portal, or over the edge: the light stretches while the car is drawn in and takes `WAY` seconds to settle after. */
   const WAY = 3.4; let arrive = 0, ahead = 0;
-  function nearing() {
-    const f = heading(car.yaw), v = Math.max(0, car.speed); let best = 0; if (v < 4) return 0;
-    DOORS.forEach((d, i) => {
-      const nx = Math.sin(d.yaw), nz = -Math.cos(d.yaw), s = (d.x - car.pos.x) * nx + (d.z - car.pos.z) * nz, c = f.x * nx + f.z * nz, t = s / (c || 1e-6); if (t < 0 || t > 60) return;
-      if (Math.abs((car.pos.x + f.x * t - d.x) * -nz + (car.pos.z + f.z * t - d.z) * nx) < d.w * 0.6 && Math.abs(car.pos.y - d.y) < d.h * 0.6) { const n = 1 - t / (18 + v * 0.42); if (n > best) { best = n; if (arrive <= 0) tunnel.show(gates.mirrors(i, c > 0 ? 1 : -1), universe() + 1); } }
-    });
-    return best;
-  }
   function passed(gate: number, way: number) {
-    const n = gatesSeen().length, first = !n && !store.get(ROUNDS), done = pass(gate, way), seenNow = gatesSeen(); store.set(seenNow.join(), GATES);
-    if (done) { store.set('1', ROUNDS); quiet = 0; auto = null; speak({ from: 'The gate', text: 'You have been everywhere, and here you are, where you began. It was all one place.' }); return; }
+    const n = gatesSeen().length, first = !n && !store.get(ROUNDS), done = pass(gate, way), seenNow = gatesSeen(); store.set(seenNow.join(), GATES); store.set(origin(), ORIGIN);
+    if (done) { store.set('1', ROUNDS); quiet = 0; auto = null; speak({ from: 'The portal', text: 'You have been everywhere, and you are back where you were. It was all one place.' }); return; }
     if (seenNow.length === n) return; quiet = 0;
-    if (first) speak({ from: 'The gate', text: 'Every gate leads somewhere you have not been. Take any of them. They all end where you started.' });
-    else note(`${seenNow.length} of ${DOORS.length} gates`, 3200);
+    if (first) speak({ from: 'The portal', text: 'Every portal leads somewhere different. When you have seen everything, you will be back where you were.' });
+    else note(`${seenNow.length} of ${DOORS.length} portals`, 3200);
   }
 
   function guide(dt: number, id: string | null) {
@@ -699,7 +720,7 @@ export async function boot(giveUp: () => void) {
     flash = Math.max(0, flash - dt * 1.9); shared.uFlash.value = flash > 0.7 || (flash > 0.35 && flash < 0.5) ? flash * 0.5 : flash * 0.14;
     shake = damp(shake, 0, 5, dt);
 
-    const k = mode === 'drive' ? drive(dt) : idle(); if (mode === 'drive') listen(dt, k.boost);
+    const k = mode !== 'drive' ? idle() : going ? (enter(dt), idle()) : drive(dt); if (mode === 'drive') listen(dt, k.boost);
     accel = damp(accel, (car.speed - before) / dt, 8, dt); before = car.speed; miles += car.speed * dt;
     if (dip > 0) { dip = Math.max(0, dip - dt / (nextCam === 'cabin' && cam === 'chase' ? 1.7 : 0.6)); if (dip < 0.5 && nextCam) { cam = nextCam; nextCam = null; camCut(); } }
     const air = 1 - grounded(car), hover = (Math.sin(time * 1.3) * 0.16 + Math.sin(time * 2.1) * 0.05) * air;
@@ -707,17 +728,22 @@ export async function boot(giveUp: () => void) {
     model.group.rotation.set(car.pitch, -car.yaw, car.roll + Math.sin(time * 0.9) * 0.012 * air, 'YXZ');
     model.update(dt, time, { throttle: k.throttle, boost: k.boost ? 1 : 0, steer: k.steer, climb: Math.max(0, car.climb / 26), speed: car.speed });
 
-    const b = mode === 'drive' && !falling && arrive <= 0 ? readable(boards, car.pos) : null, id = b?.id ?? null;
+    const b = mode === 'drive' && !falling && !going && arrive <= 0 ? readable(boards, car.pos) : null, id = b?.id ?? null;
     if (id !== near) {
       near = id; dwell = 0;
-      const pr = $('prompt'); pr.hidden = !id;
-      if (id) { const s = stops.find((q) => q.id === id)!; pr.innerHTML = `<b>${s.name}</b><span>${coarse ? 'Tap to read more' : 'E to read more'}</span>`; pr.setAttribute('style', `--c:${s.color};--i:${s.ink}`); }
       $('stops').querySelectorAll<HTMLElement>('button').forEach((q) => q.classList.toggle('here', q.dataset.stop === id));
+    }
+    // One label at a time: what is right in front of the car comes before the board beside it
+    offer = offered(); const words = offer && wording(offer), key = words ? words.join() : id ?? '';
+    if (key !== asked) {
+      asked = key; const pr = $('prompt'), tap = coarse ? 'Tap to' : 'E to'; pr.hidden = !key;
+      if (words) { pr.innerHTML = `<b>${words[0]}</b><span>${tap} ${words[1]}</span>`; pr.setAttribute('style', '--c:#17191c;--i:#f4ead6'); }
+      else if (id) { const s = stops.find((q) => q.id === id)!; pr.innerHTML = `<b>${s.name}</b><span>${tap} read more</span>`; pr.setAttribute('style', `--c:${s.color};--i:${s.ink}`); }
     }
     if (b && Math.abs(car.speed) < 30) { dwell += dt; if (dwell > 1.4) read(b.id); }
     // The last board was read by hovering: wait a moment, and for the keys to be let go
     const busy = (auto && !auto.hold) || (near === 'wins' && awe < AWE); // still rolling in, or looking up at the award
-    if (!ended && !falling && !auto?.tour && !busy && seen.size === ids.length && !input.active && (rest += dt) > 3) finish();
+    if (!ended && !falling && !going && !auto?.tour && !busy && seen.size === ids.length && !input.active && (rest += dt) > 3) finish();
     boardSet.highlight(near, dt, car.pos);
 
     if (mode === 'title') stepRoad(road, car, dt);
@@ -730,11 +756,11 @@ export async function boot(giveUp: () => void) {
 
     rain.streak.set(0.12, 1.1, -0.06).addScaledVector(tmp.set(heading(car.yaw).x, 0, heading(car.yaw).z), mode === 'drive' ? -car.speed * 0.022 : 0);
     // The way between two places
-    arrive = Math.max(0, arrive - dt); const q = arrive / WAY, warp = calm ? 0 : arrive > 0 ? 1 - Math.pow(1 - clamp(q * 1.12, 0, 1), 2.2) : ahead * ahead * 0.86;
+    arrive = Math.max(0, arrive - dt); const q = arrive / WAY, warp = calm ? 0 : arrive > 0 ? 1 - Math.pow(1 - clamp(q * 1.12, 0, 1), 2.2) : ahead * ahead;
     if (arrive <= 0 && ahead > 0) { tunnel.uniforms.uA.value.setRGB(...toneOf(car.pos)); tunnel.uniforms.uB.value.copy(tunnel.uniforms.uA.value); }
     rushed = arrive > 0 ? warp : damp(rushed, warp, 7, dt); tunnel.uniforms.uMix.value = arrive > 0 ? clamp((1 - q) * 1.5, 0, 1) : 0; tunnel.set(rushed, inCabin() ? 3 : camera.position.distanceTo(model.group.position) + 5, dt, camera.aspect, !inCabin());
     gates.group.visible = arrive < WAY - 0.9; // the gate just left would stand in front of the lens
-    gates.update(camera.position, dt, time, mode !== 'drive' || arrive > 0 || shots % 5 !== 2);
+    gates.update(camera.position, dt, time, mode !== 'drive' || arrive > 0 || shots % 5 !== 2, car.pos, !!going);
     const film = post.film;
     film.uTime.value = time; film.uDark.value = ride || inLibrary(camera.position) ? 0 : gloom; film.uFade.value = (1 - cover) * fade * clamp(Math.abs(dip - 0.5) * (nextCam === 'cabin' ? 5.5 : 4), 0, 1) * (calm && arrive > 0 ? clamp(1 - arrive / 0.45, 0, 1) : 1); film.uWhite.value = 0; film.uShake.value = calm ? 0 : shake;
     film.uSpeed.value = calm ? 0 : damp(film.uSpeed.value, clamp((Math.abs(car.speed) - 38) / 60 + rushed * (inCabin() ? 0.35 : 1.4), 0, 1.6), 4, dt);

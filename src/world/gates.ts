@@ -1,40 +1,71 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { beyond, DOORS, leads, outlet } from '../core/doors';
+import { beyond, DOORS, gatesSeen, leads, outlet } from '../core/doors';
+import type { V3 } from '../core/math';
 import { HAZE, NOISE, NO_REFLECT, glow, hazy } from './atmosphere';
 
-/** The gates of the knot. Each is a window: come close and it shows, rippling, the place on its other side. */
+/**
+ * The portals of the knot. Each is a round window in a slow ring of dark stone, with light circling it like the
+ * edge of a black hole: come close and it shows, rippling, the place on its other side. A thin line of light
+ * stands over it, to be found by from far away. Amber leads somewhere new, blue is one you have been through.
+ */
 const FOV = 100, SEE = 300, POOL = 6;
-interface Pane { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; gate: number; way: number; /** Where it led when its picture was taken. */ to: number; u: number; shot: Shot | null }
+interface Pane { mesh: THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>; gate: number; way: number; /** Where it led when its picture was taken. */ to: number; u: number; shot: Shot | null }
 interface Shot { target: THREE.WebGLRenderTarget; used: number; pane: Pane | null }
+
+/** A thin ring of dark curved stones, four of them larger, with a few gaps. */
+function ring(R: number) {
+  const parts = Array.from({ length: 40 }, (_, i) => { const big = i % 10 === 0, thick = big ? 1.5 : 0.7; return new THREE.BoxGeometry(((Math.PI * 2) / 40) * (R + 1.4) * (i % 10 === 9 ? 0.5 : 0.97), thick, big ? 3.2 : 2).translate(0, R + 0.9 + thick / 2, 0).rotateZ((i / 40) * Math.PI * 2); });
+  return mergeGeometries(parts);
+}
+/** The lines of light over the portals, all in one draw. None on the canal, where the black hole stands. */
+function beams() {
+  const pos: number[] = [], uv: number[] = [], index: number[] = [];
+  DOORS.forEach((d) => { if (Math.abs(d.x) < 60 && d.z < 800) return; const n = pos.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(d.x, d.y + d.h / 2 + 3, d.z); uv.push(u, v); } index.push(n, n + 1, n + 2, n, n + 2, n + 3); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index);
+  const m = new THREE.Mesh(g, glow({
+    side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vUv; varying float vFar; void main(){ vUv = uv; vec3 p = position; vec2 to = p.xz - cameraPosition.xz; float l = max(length(to), 1.); vFar = l; p.xz += vec2(-to.y, to.x) / l * uv.x * (1.1 + l * .0035); p.y += uv.y * 210.; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
+    fragmentShader: 'uniform float uTime; varying vec2 vUv; varying float vFar; void main(){ float x = exp(-vUv.x * vUv.x * 5.), y = pow(max(1. - vUv.y, 0.), 1.6), run = .75 + .25 * sin(vUv.y * 34. - uTime * 1.6); gl_FragColor = vec4(vec3(1.,.62,.30) * x * y * run * .42 * smoothstep(20., 120., vFar) * exp(-vFar * .0009), 1.); }',
+  }));
+  m.frustumCulled = false; m.layers.set(NO_REFLECT); return m;
+}
 
 /** `picture` draws the city from a place into a target, in that place's own weather and universe. */
 export function makeGates(light: boolean, picture: (cam: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, universe: number) => void) {
-  const group = new THREE.Group(), stone = hazy(new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.55, metalness: 0.35 })), panes: Pane[] = [], shots: Shot[] = [], cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 5000);
+  const group = new THREE.Group(), stone = hazy(new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.55, metalness: 0.35 })), panes: Pane[] = [], rings: { stones: THREE.Mesh; halo: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; gate: number; /** 1 while the car drives by it without going in: the window clears. */ open: number }[] = [], shots: Shot[] = [], cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 5000);
   const none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true; cam.layers.enable(NO_REFLECT);
   DOORS.forEach((d, gate) => {
-    const o = new THREE.Group(), street = d.w > 20; o.position.set(d.x, d.y, d.z); o.rotation.y = -d.yaw;
-    if (street) { // two slabs and a lintel, deep enough to feel like walking through a wall
-      const leg = (s: number) => new THREE.BoxGeometry(3, d.h + 14, 5).translate(s * (d.w / 2 + 1.5), -5, 0);
-      o.add(new THREE.Mesh(mergeGeometries([leg(-1), leg(1), new THREE.BoxGeometry(d.w + 9, 4, 6).translate(0, d.h / 2 + 2, 0), new THREE.BoxGeometry(d.w + 3, 1, 4).translate(0, d.h / 2 + 5, 0)]), stone));
-    }
+    const o = new THREE.Group(), R = d.w / 2; o.position.set(d.x, d.y, d.z); o.rotation.y = -d.yaw;
+    const stones = new THREE.Mesh(ring(R), stone), halo = new THREE.Mesh(new THREE.PlaneGeometry(R * 4, R * 4), glow({
+      side: THREE.DoubleSide, uniforms: { uR: { value: R }, uSeed: { value: gate * 3.7 }, uKnown: { value: 0 } },
+      vertexShader: 'varying vec2 vQ; varying vec3 vWp; void main(){ vQ = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float uTime, uR, uSeed, uKnown; varying vec2 vQ; varying vec3 vWp; ${NOISE}
+        void main(){ float r = length(vQ) / uR, a = atan(vQ.y, vQ.x), o = max(r - 1., 0.); vec2 turn = vec2(cos(a - uTime * .22 + o * 2.4), sin(a - uTime * .22 + o * 2.4));
+          float streak = fbm(turn * 3.2 + vec2(o * 9., uSeed)), rim = exp(-abs(r - 1.) * 46.), veil = exp(-o * 5.5) * smoothstep(.96, 1.02, r) * smoothstep(.30, .78, streak);
+          float side = .62 + .38 * sin(a + uTime * .22 + uSeed); vec3 ink = mix(vec3(1.,.50,.17), vec3(.16,.72,.95), uKnown);
+          vec3 c = mix(ink, vec3(1.,.95,.88), .16) * rim * 1.5 * side + ink * veil * 1.1 * side; float fog = exp(-distance(vWp, cameraPosition) * .0016);
+          gl_FragColor = vec4(c * fog * smoothstep(2., 1.5, r), 1.); }`,
+    }));
+    halo.renderOrder = 1; o.add(stones, halo); rings.push({ stones, halo, gate, open: 0 });
     for (const way of [1, -1]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), glow({
-        blending: THREE.NormalBlending, uniforms: { tShot: { value: none }, uOn: { value: 0 }, uF: { value: new THREE.Vector3(Math.sin(d.yaw) * way, 0, -Math.cos(d.yaw) * way) }, uR: { value: new THREE.Vector3(Math.cos(d.yaw) * way, 0, Math.sin(d.yaw) * way) }, uSize: { value: new THREE.Vector2(d.w, d.h) }, uSeed: { value: gate * 3.7 } },
-        vertexShader: 'varying vec2 vUv; varying vec3 vWp; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: `uniform sampler2D tShot; uniform float uTime, uOn, uSeed; uniform vec3 uF, uR; uniform vec2 uSize; varying vec2 vUv; varying vec3 vWp; ${NOISE}${HAZE}
+      const m = new THREE.Mesh(new THREE.CircleGeometry(R, 48), glow({
+        blending: THREE.NormalBlending, uniforms: { tShot: { value: none }, uOn: { value: 0 }, uF: { value: new THREE.Vector3(Math.sin(d.yaw) * way, 0, -Math.cos(d.yaw) * way) }, uR: { value: new THREE.Vector3(Math.cos(d.yaw) * way, 0, Math.sin(d.yaw) * way) }, uRad: { value: R }, uClear: { value: 0 }, uSeed: { value: gate * 3.7 } },
+        vertexShader: 'varying vec2 vQ; varying vec3 vWp; void main(){ vQ = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `uniform sampler2D tShot; uniform float uTime, uOn, uSeed, uRad, uClear; uniform vec3 uF, uR; varying vec2 vQ; varying vec3 vWp; ${NOISE}${HAZE}
           vec3 seen(vec3 V){ float f = max(dot(V, uF), .05); return min(texture2D(tShot, clamp(.5 + .5 * vec2(dot(V, uR), V.y) / f / ${Math.tan((FOV * Math.PI) / 360).toFixed(4)}, .004, .996)).rgb, vec3(3.)); }
-          void main(){ vec2 q = (vUv - .5) * uSize; vec3 V = normalize(vWp - cameraPosition); vec2 e = uSize * .5 - abs(q); float edge = min(e.x, e.y), t = uTime * .5 + uSeed;
+          void main(){ vec2 q = vQ; vec3 V = normalize(vWp - cameraPosition); float edge = uRad - length(q), t = uTime * .5 + uSeed;
             vec2 rip = vec2(vnoise(q * .35 + t) - .5, vnoise(q * .35 - t + 40.) - .5); float soft = .16 * exp(-edge * .5) + .035;
             vec3 a = seen(normalize(V + (uR * rip.x + vec3(0., rip.y, 0.)) * soft)), b = seen(normalize(V - (uR * rip.y + vec3(0., rip.x, 0.)) * soft)), c = seen(normalize(V + (uR * rip.y - vec3(0., rip.x, 0.)) * soft * 1.6)), pic = vec3(a.r, b.g, c.b) * .5 + (a + b + c) / 6.;
             float swirl = fbm(q * .12 + vec2(t * .3, -t * .4)); vec3 dim = mix(uLow, uWarm, swirl) * (1. + swirl * 2.);
-            vec3 col = mix(dim, pic * 1.12, uOn) + vec3(1.,.72,.42) * (smoothstep(.28, .10, edge) * 1.7 + exp(-edge * 1.1) * .22);
-            gl_FragColor = vec4(applyHaze(col, vWp), 1.); }`,
+            vec3 col = mix(dim, pic * 1.12, uOn);
+            gl_FragColor = vec4(applyHaze(col, vWp), 1. - uClear); }`,
       }));
       m.material.depthWrite = true; m.renderOrder = -1; if (way < 0) m.rotation.y = Math.PI; o.add(m); panes.push({ mesh: m, gate, way, to: gate, u: 0, shot: null });
     }
     group.add(o);
   });
+  group.add(beams());
   const u = (p: Pane) => p.mesh.material.uniforms;
   function drop(p: Pane) { if (p.shot) p.shot.pane = null; p.shot = null; u(p).tShot.value = none; u(p).uOn.value = 0; }
   function draw(p: Pane, now: number) {
@@ -50,7 +81,15 @@ export function makeGates(light: boolean, picture: (cam: THREE.PerspectiveCamera
   return {
     group,
     /** Fills in the windows you are coming up to, one a frame at most. `busy` puts it off. */
-    update(eye: THREE.Vector3, dt: number, now: number, busy: boolean) {
+    update(eye: THREE.Vector3, dt: number, now: number, busy: boolean, car: V3, entering: boolean) {
+      const known = gatesSeen();
+      for (const q of rings) {
+        const d = DOORS[q.gate], nx = Math.sin(d.yaw), nz = -Math.cos(d.yaw), side = (p: V3) => (p.x - d.x) * nx + (p.z - d.z) * nz, a = side(car), b = side(eye), u = q.halo.material.uniforms;
+        // Driving on through without a yes: the window clears, so the car is never hidden behind it
+        const by = !entering && Math.hypot(car.x - d.x, car.y - d.y, car.z - d.z) < 40 && (a * b < 0 || Math.abs(a) < 9);
+        q.open += (Number(by) - q.open) * (1 - Math.exp(-dt * 11)); q.stones.rotation.z = now * 0.03 + q.gate; u.uKnown.value += (Number(known.includes(q.gate)) - u.uKnown.value) * (1 - Math.exp(-dt * 1.5));
+        for (const p of panes) if (p.gate === q.gate) { p.mesh.material.uniforms.uClear.value = q.open; p.mesh.material.depthWrite = q.open < 0.02; p.mesh.visible = q.open < 0.98; }
+      }
       let next: Pane | null = null, best = SEE;
       for (const p of panes) {
         if (p.shot && !busy && (p.to !== leads(p.gate, p.way) || p.u !== beyond(p.gate, p.way))) drop(p); // the knot has moved on
