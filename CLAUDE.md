@@ -10,6 +10,8 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - `src/data/radio.ts`: original radio and place lines. `src/core/places.ts`: where the story places are.
 - `src/data/journal.ts`: Yunus's own diary lines for the burning Journal tower. Deeply personal: never rewrite or add any.
 - `src/core/`: city, districts, roads, flight, `nav.ts` (autopilot), tour, film camera, `outland.ts` (desert, shore), `doors.ts` (gates), `journey.ts` (black hole trip, 5 legs), `weather.ts` (seasons), `score.ts` (which song where), `synchro.ts` (1:11 clock), `cipher.ts` (cicada hunt). `echo.ts` (tape of your own drive), `constellation.ts` (your own stars), `pad.ts` (game controller), `newyear.ts`. Deterministic, no Three.js, tested in `tests/`.
+- Also in `src/core/`: `hours.ts` (45 wall clocks, numbers in `data/angels.ts`), `parade.ts` (stars by size, `data/suns.ts`), `forms.ts` + `shapes4.ts` (fractal, 4D and chess buildings on their plots), `spiral.ts` (the way of light that carries the car), `origami.ts` (real folds). `outland.ts` also has the library, the sponge, the parted sea and the painted chamber.
+- `src/world/visions.ts` is weather that belongs to one place (volcano, Saturn, aurora, bolts, sprites, falling fire); `firestorm.ts`, `ruin.ts`, `omens.ts` (eclipses, the watching star) are what they say. `solid()` in `world/forms.ts` already declares `uTime` and `vWp` for the fragment shader.
 - `src/world/`: one file per thing you see. `atmosphere.ts` has the shared haze and noise. `gates.ts` also has the mirror tunnel, which the black hole trip shares.
 - `src/world/cockpit.ts` is the interior's shape, `cabin.ts` draws it (glass, rain, light, motion), `ui/dials.ts` paints its screens. `landmarks.ts` has the story places.
 - `src/world/trip.ts` is loaded only when the car falls in. `tools/bake-fractal.ts` makes `public/fractal*.webp`.
@@ -37,14 +39,22 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - Vite allows one dev server per project: point browser checks at the running one.
 - After moving boards, streets or `viewSpot`, run the tests: the autopilot is checked from four corners and from every board to every other.
 
+- A mesh whose vertices are placed in its shader needs `frustumCulled = false`, or it vanishes.
+- `draw()` hides the desert when it is out of view; `scenery` must show it again every frame.
+- `SOLIDS` (forms and chess) are solid but not in `city.boxes`: anything that plans a path must read both.
+- `adapt()` must count slow frames. When it threw away those over 250 ms, a slow machine looked fast and got more detail.
+
 ## Decisions
+- The opening is an eclipse with the city inside it (`opening()` in `post.ts`), and "Fall in" opens the ring over the screen (Yunus asked for no big name and no "Start"). `--r` and 40% in `style.css` must match `iris` in `game.ts`.
+- The watching star must read as a star first; only a careful look should feel looked back at (Yunus asked).
+- Ten of the 15 sky objects are dealt to each universe. The library sets the car back one step at a time, so it never ends.
 - The street map has a street level as well as the goal's height: under a roof, climbing alone never got the tour from TeamMate to Contact.
 - Autopilot retries with a tighter clearance when it touches a wall, or it would hover there forever.
 - No Bangla script anywhere, screenshots included (Yunus asked). The language button was painted out of `rokkha.webp`; do it again if that picture is replaced.
 - Codeforces was taken off the site and the GitHub profile (Yunus asked). Do not add it back.
 - Live at https://yunuszoro46-sketch.github.io/Personal-website-Portfolio/ : pushing to `main` deploys it. `public/cover.jpg` is the link preview.
 - Sound is one song per place, the engine, and faint sounds of space made in the browser (`audio/space.ts`, `core/space.ts`; Yunus asked). Volume starts low, at 40% (Yunus asked). No sound may hurt or jump: every song goes through `audio/comfort.ts`, songs melt over 10 s, fade at their own ends (`edge`), and mute fades before it pauses. Songs: `profile.music`, `core/score.ts`. All but "Resonance" are CC BY 4.0: the credit line on the page is a licence condition. "Resonance" is a slowed edit with no free licence. `*.mp3` is ignored by git, so songs need `git add -f`.
-- The gates are a knot of parallel universes (`doors.ts`): an unused gate always leads somewhere unseen, turning straight round leads back, and after all 18 the next one leads home. Each universe deals the sky anew (`world/cosmos.ts`: ten objects, ten places). There is no edge of the world. After moving a gate run `tests/doors.test.ts`.
+- The gates are a knot of parallel universes (`doors.ts`): an unused gate always leads somewhere unseen, turning straight round leads back, and after all 18 the next one leads home. Each universe deals the sky anew (`world/cosmos.ts`: ten of fifteen objects, ten places). There is no edge of the world. After moving a gate run `tests/doors.test.ts`.
 - The pink hologram and the white rabbit were removed (Yunus asked). Yunus fears spiders and wants them in the city: keep them off the tour route.
 - One infinite pixel (a wall seen edge-on, under anti-aliasing) once turned the whole screen white through the bloom. `post.ts` drops such pixels; wrap `pow(1. - x, n)` in `max(..., 0.)` in new shaders.
 - The laptop runs browsers on its slow Intel chip by default. Measure there: about 40 to 60 fps. `thrift` mode drops detail first.

@@ -1,7 +1,8 @@
 import { districtAt } from './districts';
+import { PLOTS, SOLIDS } from './forms';
 import { rng, type V3 } from './math';
 import { onArt } from './gallery';
-import { BAR, BOOTH, CALCULUS, CHROME, CLOCK, FRACTAL, ISLE, JOURNAL, NAILS, ROOF, STATION, YARD } from './places';
+import { BAR, BOOTH, CALCULUS, CHROME, CLOCK, FRACTAL, ISLE, JOURNAL, NAILS, ROOF, RUIN, STATION, YARD } from './places';
 
 /** City plan: a grid of blocks split by the boulevard along x = 0, with an open square in each district. No rendering here. */
 export const PITCH = 96;
@@ -139,7 +140,7 @@ export function buildCity(seed = 2099): City {
         add(0, range(-12, 12), 12, 9, y, y + 7, 2);
       }
       // These plots belong to landmarks. They are planned first, so the rest of the city stays the same
-      if ([CALCULUS, YARD, JOURNAL, NAILS, CHROME, FRACTAL, { x: 96, z: CLOCK.z }].some((q) => q.x === cx && q.z === cz)) { boxes.splice(from); local.length = 0; }
+      if ([CALCULUS, YARD, JOURNAL, NAILS, CHROME, FRACTAL, RUIN, { x: 96, z: CLOCK.z }, ...PLOTS].some((q) => q.x === cx && q.z === cz)) { boxes.splice(from); local.length = 0; }
       grid.set(`${i},${j}`, local);
     }
   }
@@ -234,6 +235,8 @@ export function buildCity(seed = 2099): City {
   for (const [h, w] of CALCULUS.steps) unseen(CALCULUS.x, CALCULUS.z, w, w, h);
   unseen(JOURNAL.x, JOURNAL.z, JOURNAL.base, JOURNAL.base, JOURNAL.door); unseen(JOURNAL.x, JOURNAL.z, JOURNAL.w + 6, JOURNAL.w + 6, JOURNAL.h);
   unseen(YARD.x, YARD.z, YARD.w, YARD.w, YARD.h); unseen(NAILS.x, NAILS.z, 40, 40, NAILS.h * 0.4); unseen(NAILS.x, NAILS.z, 20, 20, NAILS.h * 0.8);
+  unseen(RUIN.x, RUIN.z, RUIN.w, RUIN.w, RUIN.stump);
+  for (const { x, z, s: [w, y0, y1] } of SOLIDS) { span(x, z, w, w, y0, y1, 1); boxes.pop(); }
   span(ISLE.x, ISLE.z, ISLE.r * 1.7, ISLE.r * 1.7, ISLE.y - 24, ISLE.y, 1); boxes.pop();
   span(ROOF.x, ROOF.z, ROOF.w, ROOF.w, 0, ROOF.h, 1);
   // Pipes and fins keep off the paintings

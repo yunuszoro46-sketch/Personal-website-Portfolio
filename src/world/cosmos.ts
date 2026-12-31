@@ -1,31 +1,16 @@
 import * as THREE from 'three';
 import { rng } from '../core/math';
 import { MERGE } from '../core/space';
-import { NOISE, NO_REFLECT, shared } from './atmosphere';
+import { calmed, plate, strands, TURN } from './skyplate';
+import { chain, eye, gears, helix, web } from './omens';
 
 /**
- * Ten things to find in the sky, over the dome of `sky.ts`. They hang in ten places, and each universe deals them
- * to other places and mirrors every second one, so the same street has another sky each time you come back to it.
+ * Fifteen things to find in the sky, over the dome of `sky.ts`. There are ten places, so five of them are always in
+ * another universe. Each universe deals them anew and mirrors every second one, so a street never keeps its sky.
  */
 const PLACES: [azimuth: number, height: number, size: number][] = [
   [340, 24, 0.17], [22, 25, 0.22], [60, 40, 0.24], [112, 25, 0.26], [204, 27, 0.33], [238, 27, 0.22], [310, 31, 0.23], [138, 52, 0.30], [200, 66, 0.34], [273, 26, 0.22],
 ];
-
-const TO_SKY = 'vec4 sky(vec3 p){ vec4 c = projectionMatrix * vec4(mat3(viewMatrix) * (modelMatrix * vec4(p, 1.)).xyz, 1.); return c.xyww; }';
-/** How much of space shows through the weather here. */
-const AIR = 'uniform float uTime, uCloud, uStorm, uSnow, uDusk, uCalm; float air(float y){ return smoothstep(.03, .28, y) * (1. - uCloud * .55) * (1. - uStorm * .5) * (1. - uSnow * .5) * (1. - uDusk * .3); } mat2 rot(float a){ float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }';
-const calmed = { value: 1 };
-
-/** A flat picture in the sky. `main` sets `c` (light) and `a` (how much it covers) from `p`; `h` is its half height. */
-function plate(w: number, h: number, body: string, head = ''): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, h * 2), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...shared, uCalm: calmed },
-    vertexShader: `varying vec2 vP; varying float vY; ${TO_SKY} void main(){ vP = position.xy; vY = normalize((modelMatrix * vec4(position, 1.)).xyz).y; gl_Position = sky(position); }`,
-    fragmentShader: `varying vec2 vP; varying float vY; ${AIR} ${NOISE} ${head} void main(){ vec2 p = vP; vec3 c = vec3(0.); float a = 0., t = uTime * uCalm; ${body}
-      vec2 e = abs(vP) / vec2(${w.toFixed(3)}, ${h.toFixed(3)}); float k = air(vY) * smoothstep(1., .72, e.x) * smoothstep(1., .72, e.y); c = max(c, 0.); c /= 1. + .62 * max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * k, clamp(a, 0., 1.) * k); }`,
-  }));
-  m.frustumCulled = false; m.renderOrder = -7; return m;
-}
 
 /** A black hole drinking a star. */
 const feeding = () => plate(1.5, 0.95, /* glsl */ `
@@ -104,16 +89,6 @@ const family = () => plate(1.6, 0.42, /* glsl */ `
   c += vec3(.5,.42,.34) * exp(-abs(p.y) * 420.) * step(-.88, p.x) * (1. - a) * .22;
 `);
 
-/** Lines and points that really have depth and turn. `aS` is where along its line a point lies, `aK` a random number for the line. */
-function strands(pos: number[], s: number[], k: number[], points: boolean, vert: string, frag: string): THREE.Object3D {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 1)); g.setAttribute('aK', new THREE.Float32BufferAttribute(k, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...shared, uCalm: calmed },
-    vertexShader: `attribute float aS, aK; varying float vS, vK, vY; varying vec3 vC; ${AIR} ${TO_SKY} void main(){ vS = aS; vK = aK; vC = vec3(1.); vec3 p = position; float t = uTime * uCalm; ${vert} vY = normalize((modelMatrix * vec4(p, 1.)).xyz).y; gl_Position = sky(p); }`,
-    fragmentShader: `varying float vS, vK, vY; varying vec3 vC; ${AIR} void main(){ vec3 c = vC; float t = uTime * uCalm; ${frag} gl_FragColor = vec4(c * air(vY), 1.); }` });
-  const o = points ? new THREE.Points(g, m) : new THREE.LineSegments(g, m); o.frustumCulled = false; o.renderOrder = -6; o.layers.set(NO_REFLECT); return o;
-}
-const TURN = (a: string, tilt: number) => `{ float a = ${a}, s = sin(a), c = cos(a); p.xz = mat2(c, -s, s, c) * p.xz; float q = ${tilt.toFixed(3)}, u = sin(q), v = cos(q); p.yz = mat2(v, u, -u, v) * p.yz; }`;
-
 /** Where the galaxies near us are falling: every line is a path, all of them end in the same place. */
 function flow(light: boolean): THREE.Object3D {
   const r = rng(611), bone: number[][] = [], N = light ? 330 : 760, STEPS = 34, pos: number[] = [], s: number[] = [], k: number[] = [];
@@ -147,14 +122,14 @@ function debris(light: boolean): THREE.Object3D {
 
 export function makeCosmos(light: boolean, calm: boolean) {
   calmed.value = calm ? 0.12 : 1;
-  const group = new THREE.Group(), all = [magnet(false), feeding(), flow(light), merging(), whirl(), magnet(true), lorenz(light), debris(light), family(), twins()]; let now = NaN;
-  const own = [0.95, 0.85, 1.1, 0.9, 0.85, 0.85, 0.75, 0.9, 1, 0.75]; group.add(...all);
-  const cosmos = {
+  const group = new THREE.Group(), all = [web(light), feeding(), helix(light), eye(), whirl(), gears(), chain(), flow(light), magnet(true), merging(), magnet(false), lorenz(light), debris(light), family(), twins()]; let now = NaN;
+  const own = [1, 0.85, 0.95, 0.9, 0.85, 0.95, 0.9, 1.1, 0.85, 0.9, 0.95, 0.75, 0.9, 1, 0.75]; group.add(...all);
+  group.userData.cosmos = true; const cosmos = {
     group,
     /** Deals the sky of universe `u`. */
     deal(u: number) {
-      if (u === now) return; now = u; const n = PLACES.length;
-      all.forEach((o, i) => { const [az, h, size] = PLACES[(((i + u * 3) % n) + n) % n], a = (az * Math.PI) / 180, e = (h * Math.PI) / 180; o.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); o.scale.set(1, 1, 1); o.lookAt(0, 0, 0); o.scale.setScalar(size * own[i]); if (u % 2) o.scale.x *= -1; o.updateMatrixWorld(true); });
+      if (u === now) return; now = u; const n = all.length;
+      all.forEach((o, i) => { const at = (((i + u * 4) % n) + n) % n; o.visible = at < PLACES.length; if (!o.visible) return; const [az, h, size] = PLACES[at], a = (az * Math.PI) / 180, e = (h * Math.PI) / 180; o.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); o.scale.set(1, 1, 1); o.lookAt(0, 0, 0); o.scale.setScalar(size * own[i]); if (u % 2) o.scale.x *= -1; o.updateMatrixWorld(true); });
     },
   };
   cosmos.deal(0); return cosmos;

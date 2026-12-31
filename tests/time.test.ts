@@ -9,7 +9,7 @@ describe('the clock', () => {
   });
   it('notices the real ones, morning and night', () => {
     expect(mirrored(3, 33)).toBe('3:33'); expect(mirrored(15, 33)).toBe('3:33'); expect(mirrored(23, 11)).toBe('11:11'); expect(mirrored(22, 22)).toBe('22:22'); expect(mirrored(3, 34)).toBeNull(); expect(mirrored(0, 0)).toBeNull();
-    let n = 0; for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m++) if (mirrored(h, m)) n++; expect(n).toBe(13);
+    let n = 0; for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m++) if (mirrored(h, m)) n++; expect(n).toBe(27); expect(mirrored(15, 15)).toBe('15:15'); expect(mirrored(22, 10)).toBe('10:10'); expect(mirrored(8, 8)).toBeNull();
   });
 });
 describe('the endless zoom', () => {

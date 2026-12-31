@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LIMIT } from '../core/city';
 import { rng } from '../core/math';
+import { DROWNED, PARTING as P } from '../core/outland';
 import { HAZE, NOISE, shared } from './atmosphere';
 
 /**
@@ -38,22 +39,51 @@ function land(): THREE.Mesh {
     c = mix(c, c * .25, smoothstep(118., 128., p.x)); gl_FragColor = vec4(thin(c, vWp, .00016), 1.); }`));
 }
 
+/** How far the sea is open, 0..1. It closes behind you and opens as you come. */
+const open = { value: 0 };
+/** The same sum as `waterAt` in core/outland.ts, times how far it is open. */
+const PART = `uniform float uPart; float half_(){ return ${P.half.toFixed(1)} * uPart; } float stand(vec2 q){ float d = max(abs(q.y - ${P.z.toFixed(1)}), half_()), o = ${P.x0.toFixed(1)} - q.x; if(o <= 0.) return 0.; return ${P.top.toFixed(1)} * uPart * smoothstep(0., 120., o) * smoothstep(0., 160., q.x - ${P.x1.toFixed(1)}) * (1. - smoothstep(0., ${P.hill.toFixed(1)}, d - half_() - ${P.lip.toFixed(1)})); }
+  bool road(vec2 q){ return uPart > .001 && q.x < ${P.x0.toFixed(1)} && q.x > ${P.x1.toFixed(1)} && abs(q.y - ${P.z.toFixed(1)}) < half_(); } `;
+
+/** The dry road through the water: two walls that never stop falling, the wet floor, and pyramids nobody has seen for a long time. */
+function parting(light: boolean) {
+  const group = new THREE.Group(), n = light ? 90 : 200, long = P.x0 - P.x1, u = { ...shared, uPart: open }, side = new THREE.PlaneGeometry(1, 1, n, light ? 8 : 16);
+  const WALL = `varying vec3 vP; ${PART}`;
+  for (const s of [-1, 1]) group.add(new THREE.Mesh(side, shader(`varying vec3 vWp; uniform float uTime; ${WALL} float vn(float x){ return sin(x * .11 + uTime * .5) * .6 + sin(x * .043 - uTime * .31) * 1.1; } void main(){ float x = mix(${P.x0.toFixed(1)}, ${P.x1.toFixed(1)}, pow(uv.x, 1.25)), h = stand(vec2(x, ${P.z.toFixed(1)})); float lean = vn(x + ${s}. * 40.) * uv.y * (1. - uv.y) * 4. + 2.6 * pow(uv.y, 6.); vec3 q = vec3(x, -.5 + (h + 1.2) * uv.y, ${P.z.toFixed(1)} + ${s}. * (half_() - lean)); vP = vec3(x, uv.y, h); vWp = q; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }`, `${WALL} void main(){ float h = max(vP.z, .01), y = vP.y * h, x = vP.x, down = h - y; vec3 V = normalize(vWp - cameraPosition);
+    // Water standing up: deep below, lit from above, with threads that keep falling
+    float a = vnoise(vec2(x * .55, y * .06 + uTime * .55)), b = vnoise(vec2(x * 1.9, y * .13 + uTime * 1.15)), wide = fbm(vec2(x * .035, y * .05 + uTime * .05)); vec3 c = mix(vec3(.016,.20,.27), vec3(.002,.022,.060), smoothstep(0., 40., down)); c *= .55 + .9 * wide; c += vec3(.05,.42,.50) * pow(a, 3.) * .55 * exp(-down * .035) + vec3(.40,.70,.80) * smoothstep(.70, .95, b * .6 + a * .5) * .26;
+    float rays = pow(max(vnoise(vec2(x * .06 + y * .035, uTime * .09)), 0.), 3.); c += vec3(.12,.50,.52) * rays * exp(-down * .045) * .8; c += vec3(1.,.48,.15) * exp(-down * .10) * .16 * (.4 + a);
+    // Something very large swims by inside, now and then
+    for(int i = 0; i < 2; i++){ float f = float(i), go = mod(uTime * (7. - f * 2.5) + f * 420., ${(long + 400).toFixed(1)}) - 200.; vec2 q = vec2(x - (${P.x1.toFixed(1)} + go), y - (13. + f * 11. + 3. * sin(uTime * .23 + f))) / (1. - f * .4); q.y += sin(q.x * .10 + uTime * .8) * .9; float bodyR = 5.2 * pow(max(1. - pow(abs(q.x + 2.) / 26., 1.6), 0.), .8), fish = abs(q.y) - bodyR; float tail = max(abs(q.x + 29.) - 5., abs(abs(q.y) - (-q.x - 26.) * .75) - 1.3); fish = min(fish, tail); c = mix(c, vec3(.001,.010,.022), smoothstep(1.2, -1.2, fish) * .82); }
+    float foam = smoothstep(3.2, 0., down + (b - .5) * 3.) + smoothstep(3.6, 0., y + (a - .5) * 3.5) * .9; c = mix(c, vec3(.55,.72,.80), clamp(foam, 0., 1.) * .75); float fr = pow(max(1. - abs(V.z), 0.), 3.); c += hazeColor(vec3(V.x, .10, -V.z)) * fr * .55; gl_FragColor = vec4(thin(c, vWp, .00022), 1.); }`, { side: THREE.DoubleSide, uniforms: u })));
+  const bed = new THREE.PlaneGeometry(1, 1, 1, 1).rotateX(-Math.PI / 2); group.add(new THREE.Mesh(bed, shader(`varying vec3 vWp; ${PART} void main(){ vWp = vec3(${((P.x0 + P.x1) / 2 + 3).toFixed(1)} + position.x * ${(long + 8).toFixed(1)}, .20, ${P.z.toFixed(1)} + position.z * 2. * half_()); gl_Position = projectionMatrix * viewMatrix * vec4(vWp, 1.); }`, `${PART} void main(){ vec2 p = vWp.xz; float L = distance(vWp, cameraPosition), near = smoothstep(260., 20., L), n = fbm(p * .07), m = vnoise(p * .9), rip = sin(p.x * .9 + sin(p.y * .13) * 3. + n * 9.); vec3 V = normalize(vWp - cameraPosition), c = mix(vec3(.030,.034,.038), vec3(.120,.095,.066), n) * (.75 + .35 * m + .16 * rip * near);
+    float pool = smoothstep(.50, .42, n + .05 * rip); vec3 R = vec3(V.x, abs(V.y), V.z); c = mix(c, hazeColor(R) * .8 + vec3(.01,.06,.08), pool * (.35 + .6 * pow(1. - R.y, 3.))); float d = half_() - abs(p.y - ${P.z.toFixed(1)}); c += vec3(.05,.40,.46) * exp(-d * .10) * .22 + vec3(.6,.8,.85) * smoothstep(3.5, 0., d + (m - .5) * 4.) * .5; c += vec3(1.,.55,.20) * pow(max(dot(normalize(V.xz), vec2(-.788, .616)), 0.), 14.) * pool * .35;
+    vec2 g = floor(p * .5); c += vec3(.9,.8,.6) * step(.985, hash2(g)) * smoothstep(.3, .1, length(fract(p * .5) - .5)) * near * .4; gl_FragColor = vec4(thin(c, vWp, .00022), 1.); }`, { uniforms: u })));
+  const v: number[] = [], nor: number[] = [], loc: number[] = []; for (const q of DROWNED) for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, c = Math.round(Math.cos(a)), d = Math.round(Math.sin(a)), l = Math.hypot(q.r, q.h); for (const [e, y] of [[1, -4], [0, q.h], [-1, -4]] as const) { const out = q.r * (1 - y / q.h); v.push(q.x + c * out - d * e * out, y, q.z + d * out + c * e * out); nor.push((c * q.h) / l, q.r / l, (d * q.h) / l); loc.push(e * out, y, q.h); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aL', new THREE.Float32BufferAttribute(loc, 3));
+  group.add(new THREE.Mesh(g, shader('attribute vec3 aL; varying vec3 vWp, vN, vL; void main(){ vWp = position; vN = normal; vL = aL; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', `varying vec3 vN, vL; void main(){ float row = vL.y / 1.25, k = fwidth(row), id = floor(row), f = fract(row), col = vL.x / 2.3 + .5 * mod(id, 2.), kc = fwidth(col), joint = smoothstep(.0, .10 + k, min(f, 1. - f)) * smoothstep(0., .05 + kc, min(fract(col), 1. - fract(col))); joint = mix(joint, .85, smoothstep(.3, 1., k)); float n = fbm(vL.xy * .16 + vL.z), up = vL.y / vL.z; vec3 V = normalize(cameraPosition - vWp);
+    float sun = max(dot(vN, normalize(vec3(-.74,.30,.58))), 0.); float block = hash2(vec2(id, floor(col)) + vL.z), grit = vnoise(vL.xy * 2.7 + block * 9.); vec3 c = vec3(.092,.082,.070) * (.35 + .8 * n) * (.62 + .5 * mix(block, .5, smoothstep(.3, 1., k))) * (.7 + .5 * grit) * (.55 + .45 * joint); vec3 o = c * (vec3(.06,.22,.30) + vec3(.95,1.02,.92) * sun * 1.1); o = mix(o, vec3(.006,.050,.036) * (.6 + n), smoothstep(.55, .85, n + .25 * (1. - up)) * .6); o += vec3(.05,.34,.38) * exp(-max(vL.y, 0.) * .22) * (.25 + .5 * n); o += hazeColor(reflect(-V, vN)) * pow(max(1. - max(dot(V, vN), 0.), 0.), 5.) * .10; o += vec3(1.7,1.1,.5) * smoothstep(.965, 1., up) * (.6 + .4 * sin(uTime * .9)); gl_FragColor = vec4(thin(o, vWp, .00020), 1.); }`)));
+  group.traverse((o) => { o.frustumCulled = false; }); let now = 0; return { group, update(cam: THREE.Vector3) { const d = Math.hypot(Math.max(0, cam.x - P.x0) * 0.9, cam.z - P.z), k = Math.min(1, Math.max(0, (640 - d) / 330)); now = k * k * (3 - 2 * k); open.value = now; group.visible = now > 0.003; } };
+}
+
 function sea(light: boolean): THREE.Mesh {
   const nx = light ? 130 : 260, nz = light ? 110 : 200, g = new THREE.PlaneGeometry(1, 1, nx, nz), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = 0.5 - p.getX(i), v = p.getY(i) + 0.5; p.setXYZ(i, -88 - 4300 * Math.pow(u, 3.1), 0, along(v)); }
-  const WAVE = `float swell(vec2 q, out float crest){ float s = -88. - q.x, bend = sin(q.y * .011 + s * .006) * 1.5 + sin(q.y * .0043 - 1.) * 2.2 + sin(q.y * .031 + s * .02) * .5, ph = s * .135 + bend + uTime * .62; float k = .5 + .5 * sin(ph + .55 * sin(ph)); crest = pow(k, 5.); float a = smoothstep(2., 34., s) * (1. + 2.4 * exp(-s * .010)); return crest * a * 1.35 + sin(q.x * .05 + uTime * .5) * sin(q.y * .04) * .3 * smoothstep(20., 200., s); }`;
-  return new THREE.Mesh(g, shader(`varying vec3 vWp; varying float vC; uniform float uTime; ${WAVE} void main(){ vec3 q = position; float c; q.y = .25 + swell(q.xz, c); vC = c; vWp = q; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }`, `varying float vC; ${WAVE} void main(){
-    vec2 p = vWp.xz; float L = distance(vWp, cameraPosition), s = -88. - p.x, near = smoothstep(900., 40., L), c0, c1, c2; float h = swell(p, c0), hx = swell(p + vec2(1., 0.), c1), hz = swell(p + vec2(0., 2.), c2);
+  const WAVE = `${PART}float swell(vec2 q, out float crest){ float s = -88. - q.x, bend = sin(q.y * .011 + s * .006) * 1.5 + sin(q.y * .0043 - 1.) * 2.2 + sin(q.y * .031 + s * .02) * .5, ph = s * .135 + bend + uTime * .62; float k = .5 + .5 * sin(ph + .55 * sin(ph)); crest = pow(k, 5.); float a = smoothstep(2., 34., s) * (1. + 2.4 * exp(-s * .010)); return crest * a * 1.35 + sin(q.x * .05 + uTime * .5) * sin(q.y * .04) * .3 * smoothstep(20., 200., s); }`;
+  return new THREE.Mesh(g, shader(`varying vec3 vWp; varying float vC; uniform float uTime; ${WAVE} void main(){ vec3 q = position; float c; q.y = .25 + swell(q.xz, c) + stand(q.xz); vC = c; vWp = q; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }`, `varying float vC; ${WAVE} void main(){
+    if(road(vWp.xz)) discard; vec2 p = vWp.xz; float L = distance(vWp, cameraPosition), s = -88. - p.x, near = smoothstep(900., 40., L), c0, c1, c2; float h = swell(p, c0), hx = swell(p + vec2(1., 0.), c1), hz = swell(p + vec2(0., 2.), c2);
     float r1 = vnoise(p * vec2(.32,.11) + vec2(uTime * .5, 0.)), r2 = vnoise(p * vec2(.9,.4) - uTime * .4); vec3 N = normalize(vec3(h - hx + (r1 - .5) * .5 * near, 1., (h - hz) * .5 + (r2 - .5) * .45 * near)), V = normalize(vWp - cameraPosition);
     float fr = pow(max(1. - max(dot(N, -V), 0.), 0.), 4.); vec3 R = reflect(V, N); R.y = abs(R.y); vec3 sky = hazeColor(R);
     vec3 c = mix(vec3(.030,.20,.30), vec3(.005,.045,.19), smoothstep(0., 170., s)); c = mix(c, vec3(.003,.014,.075), smoothstep(150., 1500., s)); c *= .55 + 1.1 * vC + .35 * r1; c += vec3(.03,.24,.34) * smoothstep(.3,.9,c0) * exp(-s * .004) * .7;
     c = mix(c, sky * vec3(.55,.75,1.25), fr * .62);
+    // The road of light from the low sun to you
+    float path = pow(max(dot(normalize(V.xz), vec2(-.788, .616)), 0.), 60.), glint = smoothstep(.50, .78, vnoise(p * vec2(.9, .35) + uTime * vec2(.5, .2)) * .6 + vnoise(p * vec2(.12, .07) - uTime * .1) * .4 + .10 * c0); c += vec3(1.5,.70,.20) * path * (.10 + 1.25 * glint) * uShore;
     // Foam: the crest itself, and the lace it drags behind it
     float n = vnoise(p * vec2(.55,.30) + uTime * .06) * .55 + vnoise(p * vec2(1.7,1.1)) * .45, long_ = vnoise(vec2(p.y * .011, floor((s * .135 + uTime * .62) / 6.283) * 3.7)); float gate = smoothstep(.34, .58, long_ + .25 * exp(-s * .012));
     float foam = smoothstep(.55, .92, c0 + (n - .5) * .9) * gate + smoothstep(.12, .6, c0) * smoothstep(.52,.70,n) * .55 * gate + smoothstep(16., 0., s) * smoothstep(.42,.62,n); foam *= smoothstep(1500., 200., s);
     c = mix(c, vec3(.50,.68,.86), clamp(foam, 0., 1.) * mix(.55, .85, near));
     vec2 g = floor(p * vec2(.12,.05)); float t = hash2(g), tw = pow(max(sin(uTime * (.6 + t) + t * 60.), 0.), 24.); vec2 q = fract(p * vec2(.12,.05)) - .5; c += vec3(.8,.93,1.) * step(.93, t) * tw * exp(-length(q * vec2(8.,20.)) * 1.6) * 5. * smoothstep(30., 100., s);
-    vec3 far = hazeColor(vec3(V.x, .02, V.z)); gl_FragColor = vec4(mix(c, far * .55 + vec3(.0,.006,.03), smoothstep(700., 4200., L) * .62), 1.); }`, { side: THREE.DoubleSide }));
+    vec3 far = hazeColor(vec3(V.x, .02, V.z)); gl_FragColor = vec4(mix(c, far * .55 + vec3(.0,.006,.03), smoothstep(700., 4200., L) * .62), 1.); }`, { side: THREE.DoubleSide, uniforms: { ...shared, uPart: open } }));
 }
 
 /** Buildings on top of buildings, all the way up. */
@@ -99,7 +129,7 @@ function life(light: boolean): THREE.Group {
 }
 
 export function makeShore(light: boolean) {
-  const group = new THREE.Group(); group.add(land(), sea(light), wall(light), clouds(light), life(light)); for (const o of group.children) o.frustumCulled = false;
+  const group = new THREE.Group(); const parted = parting(light); group.add(land(), sea(light), wall(light), clouds(light), life(light), parted.group); for (const o of group.children) o.frustumCulled = false;
   const smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
-  return { group, update(cam: THREE.Vector3) { shared.uShore.value = smooth((cam.z - 520) / 420) * smooth((1000 - cam.x) / 300); group.visible = cam.z > 250; } };
+  return { group, update(cam: THREE.Vector3) { shared.uShore.value = smooth((cam.z - 520) / 420) * smooth((1000 - cam.x) / 300); group.visible = cam.z > 250; parted.update(cam); } };
 }

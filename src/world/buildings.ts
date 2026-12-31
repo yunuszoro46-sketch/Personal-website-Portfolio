@@ -12,7 +12,8 @@ function backdrop(): Box[] {
     if (Math.abs(x) < 330 && z < 0) continue;
     if (Math.abs(x) < 90) continue;
     if (x > 700 && z > -420 && z < 860) continue; // the desert
-    if (z > 700 && x > -760 && x < 560) continue; // the coast
+    if (z > 700 && x < 560 && (x > -760 || z > 900)) continue; // the coast and the open sea
+    if (x < -700 && x > -1030 && Math.abs(z + 144) < 120) { r(); r(); r(); r(); r(); r(); r(); continue; } // the library
     const w = 40 + r() * 70, h = 70 + r() * r() * 420, style = r() < 0.4 ? 4 : r() < 0.5 ? 2 : 0;
     out.push({ x, z, w, d: 40 + r() * 70, y0: 0, y1: h * 0.7, seed: r(), style, solid: false });
     out.push({ x, z, w: w * 0.6, d: w * 0.6, y0: h * 0.7, y1: h, seed: r(), style, solid: false });

@@ -1,6 +1,6 @@
 import { LIMIT } from './city';
 import { rng, wrapAngle, type V3 } from './math';
-import { DESERT, landAt, SHORE } from './outland';
+import { LIBRARY, DESERT, landAt, SHORE } from './outland';
 
 /**
  * The city is one closed knot. A gate you have not used yet always leads to a part you have not seen, whichever
@@ -101,6 +101,7 @@ export function around(p: V3, yaw: number): V3 | null {
     if (p.x >= SHORE.x1 - at && hx > go) return land(SHORE.x0 + inn, p.z);
     return null;
   }
+  if (Math.abs(p.z - LIBRARY.z) < LIBRARY.r && p.y < LIBRARY.y + LIBRARY.r && p.x < 0) return null; // the library opens here
   if (p.x <= -LIMIT + at && hx < -go) return land(DESERT.x1 - inn, part(p.z, -LIMIT, LIMIT, DESERT.z0 + 20, DESERT.z1 - 20));
   if (p.z <= -LIMIT + at && hz < -go) return land(part(p.x, -LIMIT, LIMIT, SHORE.x0 + 20, SHORE.x1 - 20), SHORE.z1 - inn);
   if (p.x >= LIMIT - at && hx > go && p.z < DESERT.z0) return land(-LIMIT + inn, p.z);

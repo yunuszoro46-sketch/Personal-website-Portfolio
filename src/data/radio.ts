@@ -4,6 +4,9 @@ import { profile } from './profile';
 /** The voice of the city. Fiction, unlike `profile.ts`: the lines signed Yunus come from there. The line on the storm roof is a quote Yunus loves. */
 export interface Line { from: string; text: string }
 
+/** Said once every one of the 45 clocks has been found. */
+export const HOURS_LINE: Line = { from: 'Time', text: 'That was the last clock. Every one of them stopped at a minute you were awake for.' };
+
 /** Said under the award, over anything else on the air. */
 export const AWARD_LINE: Line = { from: 'Yunus', text: profile.proudest };
 /** Said when you meet your own car from earlier, and when you look up at your own stars. */
@@ -43,6 +46,26 @@ export const PLACE_LINES: Record<string, Line> = {
   geometry: { from: 'root', text: 'Every shape in here is one line that refused to stop.' },
   web: { from: 'No name', text: 'Whoever built this city is afraid of spiders. So they gave one a street, and drive past it on purpose.' },
   mask: { from: 'No name', text: 'From far away it was a butterfly. Most fears are, once you can stand to look.' },
+  ruin: { from: 'No name', text: 'It falls every night. Wait. The part nobody films is where it puts itself back.' },
+  parting: { from: 'No signal', text: 'The sea has stepped aside. It does not say for how long.' },
+  firestorm: { from: 'Tower', text: 'The desert is burning at the far end. From up here it looks almost warm.' },
+  chamber: { from: 'Stone', text: 'Someone painted this sky so they would never have to sleep in the dark.' },
+  spiral: { from: 'Night school', text: 'Every number swings its own wave down the line. Where only one new wave lands, the number is prime.' },
+  library: { from: 'Librarian', text: 'Everything anyone ever wanted to say. Go in as far as you like. The door stays close.' },
+  sponge: { from: 'Night school', text: 'Keep cutting holes for ever, and there is no stone left. Only surface, without end.' },
+  bloom: { from: 'Machine', text: 'It opens. It closes. It has never been told what for.' },
+  mandelbrot: { from: 'Night school', text: 'z = z² + c. One short rule, and you can fall into its edge for ever.' },
+  julia: { from: 'Night school', text: 'The same rule with another number. Change it a little and the whole tower changes shape.' },
+  seed: { from: 'Gardener', text: 'Each scale turns 137.5 degrees from the last. Sunflowers and pine cones do it too.' },
+  koch: { from: 'Bricklayer', text: 'Every fold makes the wall a third longer. The ground it stands on hardly grows.' },
+  sierpinski: { from: 'Night school', text: 'Take the middle out of everything, again and again. It still stands.' },
+  fourth: { from: 'Observatory', text: 'These are shadows of shapes with four dimensions. They are not changing. They are only turning.' },
+  golden: { from: 'Architect', text: '1, 1, 2, 3, 5, 8, 13, 21, 34. Each room is as wide as the two before it together.' },
+  fern: { from: 'Gardener', text: 'Every leaf is the whole fern again, only smaller.' },
+  kresling: { from: 'Paper lantern', text: 'Turn me and I get smaller. Turn me back and I remember.' },
+  miura: { from: 'Folded wall', text: 'One pull at the corner and all of it opens. It was never as closed as it looked.' },
+  crane: { from: 'Falling paper', text: 'Nobody folds them. They decide on the way down.' },
+  chess: { from: 'Night porter', text: 'Somebody left in the middle of the game. It has been your move for years.' },
   bench: { from: 'Skyline', text: 'They come up here to watch light fall into a hole and not come back. They call it a date.' },
 };
 

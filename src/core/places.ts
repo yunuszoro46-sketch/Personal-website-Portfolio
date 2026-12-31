@@ -29,6 +29,8 @@ export const CHROME = { x: -288, y: 62, z: 192, s: 1.15, yaw: 2.2 };
 export const FRACTAL = { x: 480, y: 104, z: -192, r: 42, yaw: -2.2 };
 export const NAILS = { x: -576, z: 192, r: 27, h: 25 };
 export const DANDELION = { x: 300, y: 262, z: -668, r: 26 };
+/** The tower that comes apart every night and puts itself back. It stands in a darkness of its own, `dark` metres wide. */
+export const RUIN = { x: 576, z: 480, w: 34, h: 196, stump: 26, dark: 150 };
 export const SPOTS: Record<string, V3 & { r: number }> = {
   bar: { x: 40, y: 6, z: 205, r: 34 },
   window: { x: 40, y: 20, z: 20, r: 42 },
@@ -57,6 +59,26 @@ export const SPOTS: Record<string, V3 & { r: number }> = {
   geometry: { x: GEOMETRY.x, y: 60, z: GEOMETRY.z, r: 64 },
   web: { x: WEB.x, y: WEB.y, z: WEB.z, r: 62 },
   mask: { x: MASK.x, y: MASK.y, z: MASK.z, r: 70 },
+  ruin: { x: RUIN.x - 48, y: 50, z: RUIN.z - 48, r: 76 },
+  parting: { x: -150, y: 14, z: 1190, r: 84 },
+  firestorm: { x: 1800, y: 40, z: 450, r: 110 },
+  chamber: { x: 900, y: 14, z: -195, r: 30 },
+  spiral: { x: 336, y: 120, z: 240, r: 60 },
+  library: { x: -766, y: 15, z: -144, r: 34 },
+  sponge: { x: -300, y: 150, z: 2250, r: 112 },
+  bloom: { x: 1880, y: 40, z: -120, r: 110 },
+  mandelbrot: { x: 144, y: 70, z: -170, r: 56 },
+  julia: { x: -60, y: 60, z: 330, r: 52 },
+  seed: { x: 264, y: 60, z: -52, r: 56 },
+  koch: { x: -262, y: 60, z: 140, r: 52 },
+  sierpinski: { x: 158, y: 60, z: -340, r: 58 },
+  fourth: { x: -192, y: 70, z: -340, r: 62 },
+  golden: { x: 262, y: 50, z: 330, r: 56 },
+  fern: { x: -480, y: 50, z: -150, r: 60 },
+  kresling: { x: 150, y: 60, z: 528, r: 58 },
+  miura: { x: -240, y: 60, z: 252, r: 56 },
+  crane: { x: -192, y: 58, z: 432, r: 64 },
+  chess: { x: 480, y: 60, z: 46, r: 64 },
   bench: { x: 0, y: 142, z: -505, r: 46 },
 };
 

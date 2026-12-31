@@ -107,6 +107,16 @@ export class Audio {
     this.thump(t, 95, 45, 0.45, 0.11);
   }
 
+  /** Thunder, some seconds after the light: low, slow to arrive and slow to leave. `far` is 0..1. */
+  thunder(far: number, storm: number) {
+    const c = this.audible(); if (!c) return;
+    const t = c.currentTime + 0.9 + far * 3.6, long = 4.5 + far * 2.5, s = c.createBufferSource(), f = this.filter('lowpass', 150, 0.4), g = this.gain(0), v = (0.17 - far * 0.09) * Math.min(1, storm);
+    s.buffer = this.n.noise; s.loop = true; s.playbackRate.value = 0.5;
+    f.frequency.setValueAtTime(170 - far * 70, t); f.frequency.exponentialRampToValueAtTime(58, t + long);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.55); g.gain.linearRampToValueAtTime(v * 0.45, t + 1.3); g.gain.linearRampToValueAtTime(v * 0.8, t + 2.1); g.gain.linearRampToValueAtTime(0, t + long);
+    s.connect(f).connect(g).connect(this.n.master); this.once(s, [f, g], t, t + long + 0.05);
+  }
+
   // --- plumbing
   private apply() {
     const c = this.ctx, a = this.decks[this.live], b = this.decks[1 - this.live];

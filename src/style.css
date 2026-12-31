@@ -18,15 +18,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .js.page #page { display: block; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
 
-/* Loader: five bars of flat colour that slide off when the city is ready */
 #loader { position: absolute; inset: 0; z-index: 9; overflow: hidden; background: #0b0b0c; }
-/* Television snow, then the set tunes in: the picture folds to a line and the city is behind it */
+/* Television snow, then the set tunes in: the picture folds to a line and the eclipse opens from the same point */
 #loader .snow { position: absolute; inset: -320px; background-size: 480px; image-rendering: pixelated; animation: snow .55s steps(1) infinite; }
 #loader::after { content: ''; position: absolute; inset: -40% 0; background: linear-gradient(transparent 40%, rgb(0 0 0 / .42) 47%, rgb(255 255 255 / .07) 52%, transparent 60%), radial-gradient(ellipse 75% 45%, transparent 55%, rgb(0 0 0 / .6)); animation: roll 5s linear infinite; }
 #loader p { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: .7em 1.1em; background: #0b0b0c; color: var(--paper); font-size: 1rem; white-space: nowrap; }
 @keyframes snow { 0% { transform: none } 11% { transform: translate(-133px, 87px) } 22% { transform: translate(91px, -211px) } 33% { transform: translate(-257px, -49px) } 44% { transform: translate(203px, 151px) scaleX(-1) } 55% { transform: translate(-37px, 239px) } 66% { transform: translate(271px, -113px) scaleY(-1) } 77% { transform: translate(-179px, -263px) } 88% { transform: translate(143px, 29px) scale(-1) } }
 @keyframes roll { from { transform: translateY(-30%) } to { transform: translateY(30%) } }
-@keyframes tune { 0% { clip-path: inset(0); opacity: 1 } 45% { clip-path: inset(49.6% 0); opacity: 1 } 80% { clip-path: inset(49.8% 46%); opacity: 1 } 100% { clip-path: inset(50% 50%); opacity: 0 } }
+@keyframes tune { 0% { clip-path: inset(0); opacity: 1 } 45% { clip-path: inset(39.6% 0 59.6%); opacity: 1 } 80% { clip-path: inset(39.8% 46% 59.8%); opacity: 1 } 100% { clip-path: inset(40% 50% 60%); opacity: 0 } }
 .ready #loader { animation: tune .75s .15s cubic-bezier(.6, 0, .3, 1) forwards; }
 .ready #loader p { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #loader .snow, #loader::after { animation: none; } .ready #loader { animation: none; opacity: 0; transition: opacity .6s; } }
@@ -39,23 +38,27 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .btn.quiet:hover { color: var(--amber); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-/* The opening flight: two lines, one after the other */
-#opening p { position: absolute; left: var(--edge); right: var(--edge); bottom: 14vh; font: 400 clamp(2.6rem, 6.4vw, 6.4rem)/1 var(--display); text-transform: uppercase; letter-spacing: .03em; text-shadow: 0 2px 30px #000; opacity: 0; transition: opacity .7s; pointer-events: none; }
-#opening[data-line="1"] p:first-child, #opening[data-line="2"] p + p { opacity: 1; }
-
-/* Title */
-#title { position: absolute; inset: auto 0 0; padding: 22vh var(--edge) max(var(--edge), env(safe-area-inset-bottom)); pointer-events: none; background: linear-gradient(transparent, rgb(7 6 8 / .82) 78%); transition: opacity .5s, visibility .5s; }
-#title > * { pointer-events: auto; }
-#title h1 { font: 400 clamp(5.4rem, 15.5vw, 16.5rem)/.8 var(--display); text-transform: uppercase; letter-spacing: -.005em; width: fit-content; pointer-events: none; }
-#title h1 span { display: inline-block; animation: rise 1s var(--out) backwards; }
-#title h1 span + span { animation-delay: .1s; color: var(--amber); }
-#title p { margin: 20px 0 20px; font-size: 1.12rem; max-width: 34em; text-wrap: balance; }
-#title p, #title .row { animation: rise .9s .24s var(--out) backwards; }
+/* The opening: an eclipse drawn by the film pass (`opening()` in post.ts), and these few words round it. Keep --r and 40% in step with `iris` in game.ts */
+#title { --r: min(27dvh, 40vw); position: absolute; inset: 0; pointer-events: none; font: 400 .95rem/1.5 var(--mono); transition: opacity .5s, visibility .5s; animation: dawn 1.6s .2s backwards; }
+#title button { pointer-events: auto; }
+#start { position: absolute; left: 50%; top: 40%; width: calc(var(--r) * 2); height: calc(var(--r) * 2); transform: translate(-50%, -50%); border-radius: 50%; }
+#start:focus-visible { outline-width: 2px; outline-offset: 14px; }
+#start span { position: absolute; left: 50%; top: calc(100% + 26px); transform: translateX(-50%); padding: 8px 18px; font: 400 2.3rem/1 var(--display); text-transform: uppercase; letter-spacing: .16em; text-indent: .16em; white-space: nowrap; color: #ffd9ae; transition: letter-spacing .7s var(--out), color .3s; }
+#start:hover span, #start:focus-visible span { letter-spacing: .3em; text-indent: .3em; color: #fff; }
+#title .row { position: absolute; left: 0; right: 0; top: calc(40% + var(--r) + 88px); justify-content: center; gap: 4px 26px; }
+#title .row button { min-height: 44px; padding: 0 12px; color: #ddd5c6; transition: color .2s; }
+#title .row button:hover { color: #fff; }
+#title h1, #title p { position: absolute; bottom: max(var(--edge), env(safe-area-inset-bottom)); font: inherit; color: #c6beb0; }
+#title h1 { left: var(--edge); } #title p { right: var(--edge); }
+@keyframes dawn { from { opacity: 0 } }
 #title.gone { opacity: 0; visibility: hidden; }
 @keyframes rise { from { transform: translateY(36px); opacity: 0; } }
 
 /* Driving */
-#hud { position: absolute; inset: 0; pointer-events: none; animation: rise .8s .5s var(--out) backwards; }
+#hud { position: absolute; inset: 0; pointer-events: none; }
+/* Only the first time, while the eclipse is still opening. Hidden, so nothing unseen can be pressed */
+#hud.new { animation: arrive .8s 2s var(--out) backwards; }
+@keyframes arrive { from { transform: translateY(36px); opacity: 0; visibility: hidden; } }
 #hud button { pointer-events: auto; }
 /* Words along the top stay readable when a bright billboard passes behind them */
 #hud::before { content: ""; position: absolute; inset: 0 0 auto; height: 120px; background: linear-gradient(rgb(11 10 12 / .72), rgb(11 10 12 / .5) 45%, transparent); }
@@ -171,8 +174,7 @@ html:not(.js) [data-play] { display: none; }
   .tool { flex: 1 1 auto; padding: 0 3px; font-size: .84rem; }
   #vol { display: none; } #note { top: 108px; left: 16px; }
   #keys { right: 10px; left: 10px; width: auto; top: 104px; }
-  #title h1 { font-size: clamp(5.4rem, 29vw, 9rem); }
-  #title .btn { flex: 1 1 auto; } #title .btn.quiet { flex-basis: 100%; }
+  #title h1, #title p { left: 0; right: 0; text-align: center; } #title h1 { bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 1.6em); }
   #speed b { font-size: 4.6rem; }
 }
 @media (max-height: 520px) {
@@ -184,5 +186,10 @@ html:not(.js) [data-play] { display: none; }
 .coarse #note { padding: 6px 10px; background: rgb(11 10 12 / .66); }
 /* The help card gets clear space on a phone */
 @media (orientation: portrait) { [data-cam="cabin"].coarse #hud:has(#keys:not([hidden])) #note { top: 324px; max-width: calc(100% - 32px) !important; } }
+@media (max-height: 520px) {
+  #start span { top: calc(100% + 8px); font-size: 1.9rem; }
+  #title .row { top: calc(40% + var(--r) + 54px); }
+  #title h1, #title p { bottom: auto; top: max(var(--edge), env(safe-area-inset-top)); max-width: 11em; text-align: left; } #title h1 { left: var(--edge); right: auto; } #title p { left: auto; right: var(--edge); text-align: right; }
+}
 @media (max-height: 520px) { .coarse #keys { right: calc(var(--edge) + 104px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }

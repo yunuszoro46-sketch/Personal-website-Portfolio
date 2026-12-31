@@ -1,6 +1,6 @@
 import { clearPath, collide, type City } from './city';
 import { clamp, damp, lerp, wrapAngle, type V3 } from './math';
-import { ceilingAt, keepIn, landAt } from './outland';
+import { ceilingAt, keepIn, landAt, splash, stones } from './outland';
 
 /** All inputs run from -1 to 1. Let go of everything and the car hovers in place. */
 export interface Controls { steer: number; throttle: number; lift: number; boost: boolean }
@@ -50,6 +50,7 @@ export function stepCar(c: Car, k: Controls, city: City, dt: number): StepResult
     c.pos.x += f.x * c.speed * s; c.pos.y += c.climb * s; c.pos.z += f.z * c.speed * s;
     // Where two walls meet, leaving one can mean entering the other
     for (let t = 0; t < 3; t++) { const h = collide(city, c.pos, RADIUS); if (!h) break; hit = h; }
+    hit = splash(c.pos, RADIUS) ?? stones(c.pos, RADIUS) ?? hit;
   }
   if (hit?.y === -1) c.climb = Math.min(c.climb, 0);
   if (hit && hit.y === 0) {

@@ -14,7 +14,7 @@ import { SPOTS, underSlab } from './core/places';
 import { depth } from './core/space';
 import { bumpBoards, placeBoards, readSave, readable, viewSpot } from './core/tour';
 import { profile, stops } from './data/profile';
-import { AWARD_LINE, ECHO_LINES, PLACE_LINES, RADIO, TRIP_LINES, type Line } from './data/radio';
+import { AWARD_LINE, ECHO_LINES, HOURS_LINE, PLACE_LINES, RADIO, TRIP_LINES, type Line } from './data/radio';
 import { panelHtml } from './ui/content';
 import { Input } from './ui/controls';
 import { drawAux, drawDials, drawSignal, screen } from './ui/dials';
@@ -28,7 +28,7 @@ import { makeJade } from './world/jade';
 import { makeMoth } from './world/moth';
 import { CATCH, CICADAS, reading } from './core/cipher';
 import { mirrored } from './core/synchro';
-import { landAt, REGION_NAMES, regionAt, wayHome } from './core/outland';
+import { inLibrary, landAt, LIBRARY, pageBack, REGION_NAMES, regionAt, wayHome } from './core/outland';
 import { makeCicadas, makeScreen } from './world/cicada';
 import { makeChrome } from './world/chrome';
 import { makeClock } from './world/clock';
@@ -48,7 +48,25 @@ import { makeJournal } from './world/journal';
 import { makeMonuments } from './world/monuments';
 import { makeYard } from './world/yard';
 import { around, DOORS, gatesSeen, pass, driveOff, throughDoor, tieKnot, universe } from './core/doors';
+import { ANGELS } from './data/angels';
+import { SUNS } from './data/suns';
+import { hourNear, placeHours, planFleets } from './core/hours';
+import { sunAt } from './core/parade';
+import { makeHours } from './world/hours';
+import { makeFleets, makeParade } from './world/fleets';
+import { makeChamber } from './world/chamber';
+import { makeChess } from './world/chess';
+import { makeForms } from './world/forms';
 import { makeCosmos } from './world/cosmos';
+import { carry, planWay } from './core/spiral';
+import { makeSpiral } from './world/spiral';
+import { makeLibrary } from './world/library';
+import { makeSponge } from './world/sponge';
+import { makeBloom } from './world/bloom';
+import { makeOrigami } from './world/origami';
+import { makeVisions } from './world/visions';
+import { makeFirestorm } from './world/firestorm';
+import { makeRuin } from './world/ruin';
 import { known, readSky } from './core/constellation';
 import { BEHIND, KEPT, Tape } from './core/echo';
 import { makeConstellation } from './world/constellation';
@@ -69,7 +87,7 @@ import { makeNewYear } from './world/newyear';
 import { makeDrift, makeRain, makeSearchlights, makeSnow, makeSteam, sweep } from './world/weather';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const SAVE = 'night-drive-seen', ART = 'night-drive-art', HUNT = 'night-drive-cicadas', GATES = 'night-drive-gates', ROUNDS = 'night-drive-rounds', LOST = 'night-drive-lost', SKY = 'night-drive-sky', TAPE = 'night-drive-tape';
+const SAVE = 'night-drive-seen', ART = 'night-drive-art', HUNT = 'night-drive-cicadas', GATES = 'night-drive-gates', ROUNDS = 'night-drive-rounds', LOST = 'night-drive-lost', SKY = 'night-drive-sky', TAPE = 'night-drive-tape', HOURS = 'night-drive-hours';
 /** The colour a place leaves in your eyes, for the way between two of them. */
 const TONES: Record<DistrictId | 'desert' | 'shore' | LegId, [number, number, number]> = {
   boulevard: [0.95, 0.34, 0.1], memory: [1, 0.46, 0.12], machine: [0.24, 0.32, 0.42], underground: [0.06, 0.8, 0.3], skyline: [0.08, 0.26, 0.95], desert: [0.16, 0.36, 0.8], shore: [0.8, 0.1, 0.08],
@@ -122,6 +140,7 @@ export async function boot(giveUp: () => void) {
   const gallery = makeGallery(coarse, renderer.capabilities.getMaxAnisotropy()); scene.add(gallery.group);
   const calculus = makeCalculus(), yard = makeYard(), monuments = makeMonuments(coarse), dream = makeDream(coarse), journal = makeJournal(coarse); const desert = makeDesert(coarse), shore = makeShore(coarse), planets = makePlanets(coarse), hands = makeHands(coarse), cicadas = makeCicadas(coarse); const clock = makeClock(coarse), chrome = makeChrome(coarse), fractal = makeFractal(coarse), nails = makeNails(coarse), dandelion = makeDandelion(coarse);
   const spiders = makeSpiders(city, coarse); scene.add(clock.group, chrome.group, fractal.group, nails.group, dandelion.group, spiders.group, desert.group, shore.group, planets.group, hands.group, cicadas.group, makeScreen(), makeJade(coarse), makeStream(), journal.group, calculus.group, yard.group, monuments.group, dream.group);
+  const hours = placeHours(city, ids), knownHours = new Set((store.get(HOURS) ?? '').split(',').map(Number).filter((n) => hours.some((h) => h.n === n))), hourSet = makeHours(hours, knownHours), fleets = makeFleets(planFleets(city), coarse), parade = makeParade(coarse), chamber = makeChamber(renderer.capabilities.getMaxAnisotropy()); scene.add(hourSet.group, fleets, parade.group, chamber.group); const forms = makeForms(coarse), chess = makeChess(coarse); const way = planWay(city), spiral = makeSpiral(way), library = makeLibrary(renderer.capabilities.getMaxAnisotropy()), sponge = makeSponge(coarse), bloom = makeBloom(coarse), origami = makeOrigami(coarse), visions = makeVisions(coarse, calm), firestorm = makeFirestorm(coarse), ruin = makeRuin(coarse); scene.add(origami.group, visions.group, firestorm.group, ruin.group, forms.group, chess.group, spiral.group, library.group, sponge.group, bloom.group);
   await say('Following the light');
   const figure = makeFigure(coarse ? 0.6 : 1), moth = makeMoth(coarse), model = makeCar();
   scene.add(figure.mesh, moth.group, model.group);
@@ -206,6 +225,7 @@ export async function boot(giveUp: () => void) {
   /** Someone on the air: a line of radio, or a voice from a place you are passing. */
   const speak = (l: Line) => { const s = 2.6 + l.text.length * 0.062; $('note').classList.remove('code'); note('', s * 1000); const n = $('note'), b = document.createElement('b'); b.textContent = l.from; n.replaceChildren(b, l.text); onAir = s; };
   let onAir = 9, quiet = 0, zone: DistrictId | null = null, boosting = false; const heard = new Set<string>(), turnOf: Partial<Record<DistrictId, number>> = {};
+  const hoursNew = knownHours.size < hours.length;
   function listen(dt: number, boost: boolean) {
     const z = zoneOf(); if (z !== zone) { zone = z; quiet = Math.max(quiet, 38); }
     if (boost && !boosting) audio.whoosh(); boosting = boost;
@@ -214,6 +234,11 @@ export async function boot(giveUp: () => void) {
     for (const [id, s] of Object.entries(SPOTS)) if (!heard.has(id) && dist(car.pos, s) < s.r) {
       heard.add(id); star('s:' + id); quiet = 0; speak(PLACE_LINES[id]); return;
     }
+    const h = hourNear(hours, car.pos, knownHours);
+    if (h) { knownHours.add(h.n); hourSet.find(h.n); store.set([...knownHours].join(), HOURS); quiet = Math.min(quiet, 20); speak({ from: h.says, text: h.text }); return; }
+    if (knownHours.size === hours.length && !heard.has('hours')) { heard.add('hours'); if (hoursNew) { quiet = 0; speak(HOURS_LINE); return; } }
+    const i = SUNS.findIndex((s, j) => !heard.has('sun' + j) && dist(car.pos, sunAt(j, time)) < 46 + s.r);
+    if (i >= 0) { heard.add('sun' + i); quiet = Math.min(quiet, 20); speak({ from: SUNS[i].name, text: SUNS[i].fact }); return; }
     if (quiet > 52) { quiet = 0; const i = turnOf[z] ?? 0; turnOf[z] = i + 1; speak(RADIO[z][i % RADIO[z].length]); }
   }
   const setTour = () => { $('tour').setAttribute('aria-pressed', String(!!auto?.tour)); };
@@ -236,10 +261,12 @@ export async function boot(giveUp: () => void) {
   const bars = (ms: number) => { const c = document.documentElement.classList; c.add('bars'); clearTimeout(barTimer); if (ms) barTimer = window.setTimeout(() => c.remove('bars'), ms); };
   /** The opening flight can be cut short with any key or tap. */
   const skipIntro = () => { intro = Math.max(intro, 0.64); };
+  /** The eclipse of the opening: how far it has opened (1 = gone) and how wide it is now, in screen heights. */
+  let opened = 0, iris = calm ? 0.24 : 0;
   function start(withTour: boolean) {
     if (mode === 'drive') return;
-    mode = 'drive'; intro = 1; audio.start();  $('opening').dataset.line = '0';
-    cam = 'chase'; camCut(); chase = 0; snap = calm; setCam('cabin'); audio.ignition(); $('title').classList.add('gone'); $('title').inert = true; $('hud').hidden = false; input.enabled = true; bars(5000);
+    mode = 'drive'; intro = 1; audio.start(); 
+    cam = 'chase'; camCut(); chase = 0; snap = calm; setCam('cabin'); audio.ignition(); $('title').classList.add('gone'); $('title').inert = true; $('hud').hidden = false; $('hud').classList.add('new'); setTimeout(() => $('hud').classList.remove('new'), 3000); input.enabled = true; bars(5000);
     if (withTour) tour();
     else { setHelp(true); note('Follow the moth to the first billboard.', 6000); }
     (document.activeElement as HTMLElement | null)?.blur();
@@ -394,7 +421,7 @@ export async function boot(giveUp: () => void) {
   let thrift = false;
   const ease = () => { thrift = true; mirrorPace.every = 4; mirrorPace.now = true; ground.getRenderTarget().setSize(512, 288); for (const t of [post.composer.renderTarget1, post.composer.renderTarget2]) { t.samples = 0; t.dispose(); } };
   function adapt(ms: number) {
-    settle += ms; if (settle < 2500 || ms > 250) return;
+    settle += ms; if (settle < 2500 || ms > 1000) return; // a second is a sleeping tab; anything shorter counts, or a slow machine is taken for a fast one
     slow += ms; if (++frames < 45) return;
     const avg = slow / frames; slow = frames = 0;
     const next = avg > 24 ? Math.max(0.55, ratio * 0.86) : avg < (thrift ? 20 : 17.5) ? Math.min(maxRatio, ratio * 1.06) : ratio;
@@ -404,6 +431,7 @@ export async function boot(giveUp: () => void) {
 
   const portrait = () => clamp((1.1 - camera.aspect) / 0.65, 0, 1);
 
+  let held = 0;
   function drive(dt: number) {
     let k: Controls = input.read();
     if (input.active && auto) { const was = auto.tour; auto = null; setTour(); if (was) note('You have the wheel.'); }
@@ -421,6 +449,8 @@ export async function boot(giveUp: () => void) {
     }
     if (panel) k = auto ? k : idle();
     const n = Math.max(1, Math.ceil(dt / (1 / 60)));
+    // The spiral takes the car along while nobody steers it
+    held = auto || falling || panel ? 0 : carry(car, way, held, !k.steer && !k.lift && k.throttle >= 0, dt);
     let hit = false; const from = { ...car.pos };
     for (let i = 0; i < n; i++) { hit = !!stepCar(car, k, city, dt / n).hit || hit; if (bumpBoards(boards, car.pos, dt / n)) { car.speed *= Math.exp(-4 * dt); hit = true; } }
     if (stepRoad(road, car, dt)) { car.speed *= Math.exp(-3 * dt); hit = true; }
@@ -433,6 +463,7 @@ export async function boot(giveUp: () => void) {
       tunnel.show(gates.mirrors(out?.gate, out?.way), universe() + 1);
       if (out) passed(out.gate, out.way); cosmos.deal(universe());
     }
+    const back = pageBack(car.pos.x); if (back) { car.pos.x += back; camPos.x += back; camLook.x += back; mothPos.x += back; } // the library has no end
     driveOff(car.pos); ahead = auto || falling ? 0 : nearing();
     if (auto || car.pos.z > -640) armed = true; else if (armed && atHole(car.pos)) fallIn();
     if (car.pos.z < -330 && !kit) prepare().catch(() => {}); // close enough to need it soon
@@ -497,7 +528,7 @@ export async function boot(giveUp: () => void) {
   let told = '';
   function tellTime(now = new Date()) {
     const hit = mirrored(now.getHours(), now.getMinutes()); if (hit === told) return; told = hit ?? ''; if (!hit) return;
-    clock.hit(hit, time); if (!calm) flash = 1; speak({ from: hit, text: 'Look at the time. The city saw it too.' });
+    clock.hit(hit, time); if (!calm) flash = 1; speak({ from: hit, text: ANGELS.find(([n]) => n === Number(hit.replace(':', '')))?.[1] ?? 'Look at the time. The city saw it too.' });
   }
   /** The far future counts itself out in powers of ten, and then there is one star and one line. */
   let year = '';
@@ -556,7 +587,7 @@ export async function boot(giveUp: () => void) {
     const fov = 63 + p * 13 + (calm ? 0 : sp * 9 + (k.boost ? 4 : 0));
     camera.fov = snap ? fov : damp(camera.fov, fov, 3, dt); camera.updateProjectionMatrix(); cabin.camera.fov = camera.fov; snap = false;
     const zone = zoneOf(), roof = zone === 'underground' && Math.abs(car.pos.y) < 60 ? 0.25 : 1;
-    cabin.update(dt, { speed: car.speed, steer: k.steer, throttle: k.throttle, boost: k.boost, accel, side: car.yawRate * car.speed, rain: wet * roof, dist: miles, north: car.yaw, ground: grounded(car), jolt, calm, look }); jolt = 0;
+    cabin.update(dt, { speed: car.speed, steer: k.steer, throttle: k.throttle, boost: k.boost, accel, side: car.yawRate * car.speed, rain: inLibrary(car.pos) ? 0 : wet * roof, dist: miles, north: car.yaw, ground: grounded(car), jolt, calm, look }); jolt = 0;
   }
 
   const A = new THREE.Vector3(), B = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -564,7 +595,7 @@ export async function boot(giveUp: () => void) {
     const f = heading(car.yaw), p = portrait(), sp = clamp(Math.abs(car.speed) / 100, 0, 1);
     skyward(dt);
     if (inCabin()) { seat(dt, k, p, sp); return; }
-    if (mode === 'drive' && cam === 'film') {
+    if (mode === 'drive' && cam === 'film' && !inLibrary(car.pos)) {
       const s = crew.update(dt, car, city), first = s.cut || snap; snap = false;
       camPos.set(s.at.x, s.at.y, s.at.z); if (first) camLook.set(s.look.x, s.look.y, s.look.z); else camLook.lerp(tmp.set(s.look.x, s.look.y, s.look.z), 1 - Math.exp(-dt * 9));
       camera.up.set(0, 1, 0); camera.position.copy(camPos); camera.lookAt(camLook); camera.fov = first ? s.fov : damp(camera.fov, s.fov, 2, dt); camera.updateProjectionMatrix();
@@ -579,7 +610,12 @@ export async function boot(giveUp: () => void) {
     A.y = Math.max(A.y, landAt(A.x, A.z) + 2.5);
     const fr = cameraFraction(city, { ...car.pos, y: car.pos.y + 1.5 }, A);
     if (fr < 1) A.set(lerp(car.pos.x, A.x, fr), lerp(car.pos.y + 1.5, A.y, fr) + (1 - fr) * 7, lerp(car.pos.z, A.z, fr)); // no room behind: look down from above
+    if (inLibrary(car.pos)) { // no room to stand behind the car across the hall: slide along it instead
+      const y = A.y - LIBRARY.y, z = A.z - LIBRARY.z, k = Math.min(1, (LIBRARY.r - 1.5) / Math.max(Math.hypot(y, z), 0.01)); A.y = LIBRARY.y + y * k; A.z = LIBRARY.z + z * k;
+      const off = Math.hypot(A.y - car.pos.y, A.z - car.pos.z); A.x = car.pos.x - (f.x < 0 ? -1 : 1) * Math.max(Math.abs(f.x) * back, Math.sqrt(Math.max(0, back * back - off * off)));
+    }
     B.set(car.pos.x + f.x * 16, car.pos.y + 3 + upward * 5.5 + car.climb * 0.12, car.pos.z + f.z * 16);
+    if (inLibrary(car.pos)) B.lerp(tmp.set(car.pos.x, car.pos.y + 1, car.pos.z), (1 - Math.abs(f.x)) * 0.75);
     if (frameBoard > 0.01 && near) { const b = boardOf(near).pos; B.lerp(tmp.set(b.x, lerp(b.y - 4 - p * 4, AWARD, lift), b.z), frameBoard * 0.9); }
 
     if (mode === 'title') {
@@ -587,7 +623,7 @@ export async function boot(giveUp: () => void) {
       const e = intro * intro * intro * (intro * (intro * 6 - 15) + 10), a = -0.5 * (1 - p * 0.8) + Math.sin(time * 0.12) * (calm ? 0 : 0.14);
       const r = 14.5 + p * 7;
       A.set(car.pos.x + Math.sin(a) * r, car.pos.y + 0.9 + p * 2, car.pos.z + Math.cos(a) * r);
-      const shift = (1 - p) * -3.9;
+      const shift = 0;
       B.set(car.pos.x + Math.cos(a) * shift, car.pos.y + 0.9 - p * 1.4, car.pos.z - Math.sin(a) * shift);
       if (e < 1) {
         const hi = 1 - e;
@@ -644,17 +680,22 @@ export async function boot(giveUp: () => void) {
 
   const by = (id: string) => dist(car.pos, SPOTS[id]) < SPOTS[id].r * 1.5;
   /** Everything that wakes, sleeps or thins out with distance from the eye. */
-  const scenery = (eye: THREE.Vector3, dt: number) => { desert.update(time, eye); shore.update(eye); planets.update(time, eye); hands.update(time, eye); cicadas.update(time, eye, caught); spiders.update(eye, dt); clock.update(time, eye); chrome.update(time, eye); fractal.update(eye); nails.update(eye); dandelion.update(eye); monuments.update(dt, time, eye, by); };
-  let verse = 0, wet = 0, flashAt = 14, flash = 0;
+  let gloom = 0;
+  const scenery = (eye: THREE.Vector3, dt: number) => { desert.group.visible = true; /* `draw` hides it when it is out of view */ desert.update(time, eye); parade.update(time, eye); forms.update(time, eye); chess.update(time, eye); spiral.update(eye); library.update(eye); sponge.update(time, eye); bloom.update(eye); origami.update(time, eye); visions.update(dt, eye); firestorm.update(eye); gloom = ruin.update(time, eye, car.pos); chamber.update(eye); shore.update(eye); planets.update(time, eye); hands.update(time, eye); cicadas.update(time, eye, caught); spiders.update(eye, dt); clock.update(time, eye); chrome.update(time, eye); fractal.update(eye); nails.update(eye); dandelion.update(eye); monuments.update(dt, time, eye, by); };
+  let wet = 0, flashAt = 14, flash = 0;
   function frame(dt: number) {
     time += dt; shared.uTime.value = time; input.poll();
     if (ride) { if (fly(dt)) return; cover = 1; leave(); }
     cover = clamp(cover + (falling && ready ? dt / 0.7 : -dt / 0.9), 0, 1);
     fade = Math.min(1, fade + dt / 1.2);
     if (mode === 'title') intro = Math.min(1, intro + dt / 7);
-    if (mode === 'title') { const n = intro > 0.04 && intro < 0.26 ? 1 : intro > 0.31 && intro < 0.58 ? 2 : 0; if (n !== verse) { verse = n; $('opening').dataset.line = String(n); } }
-    if (intro > 0.62 && $('title').hidden) { $('title').hidden = false; }
-    if (time > flashAt) { if (!calm && shared.uStorm.value > 0.3) flash = Math.min(1, 0.4 + shared.uStorm.value * 0.6); flashAt = time + 3.5 + Math.random() * 8; }
+    if (opened < 1) {
+      if (mode === 'drive') opened = Math.min(1, opened + dt / (calm ? 0.01 : 2.7));
+      const w = camera.aspect, near_ = $('start').matches(':hover, :focus-visible') ? 1.07 : 1, r0 = Math.min(0.27, 0.4 * w) * near_, o = opened * opened * opened; iris = mode === 'title' ? damp(iris, r0, 2.2, dt) : Math.max(iris, lerp(r0, 0.75 * Math.hypot(w, 1) + 0.1, o));
+      post.film.uIris.value = Math.max(iris, 0.001); post.film.uOpen.value = opened * opened * (3 - 2 * opened);
+    }
+    if (intro > 0.2 && $('title').hidden) { $('title').hidden = false; }
+    if (time > flashAt) { if (shared.uStorm.value > 0.3 && !inLibrary(car.pos)) { if (!calm) flash = Math.min(1, 0.4 + shared.uStorm.value * 0.6); audio.thunder(visions.strike(Math.random), shared.uStorm.value); } flashAt = time + 3.5 + Math.random() * 8; }
     flash = Math.max(0, flash - dt * 1.9); shared.uFlash.value = flash > 0.7 || (flash > 0.35 && flash < 0.5) ? flash * 0.5 : flash * 0.14;
     shake = damp(shake, 0, 5, dt);
 
@@ -681,7 +722,7 @@ export async function boot(giveUp: () => void) {
 
     if (mode === 'title') stepRoad(road, car, dt);
     street.update(time, road); wet = setMood(airOf(car.pos), dt, arrive > 0 ? 2.2 : 0.55); setSeason(car.pos, dt, arrive > 0 ? 2.2 : 0.7);
-    rain.mesh.visible = wet > 0.01; snow.visible = shared.uSnow.value > 0.02 && !underSlab(car.pos);
+    const dry = inLibrary(camera.position) || inLibrary(car.pos); rain.mesh.visible = wet > 0.01 && !dry; drift.visible = !dry; snow.visible = shared.uSnow.value > 0.02 && !underSlab(car.pos) && !dry;
     guide(dt, mode === 'title' ? ids[0] : auto?.id ?? nextUnread());
     scenery(camera.position, dt); calculus.update(dt, by('calculus')); if (shots % 60 === 0 && mode === 'drive') tellTime(); yard.update(time, by('yard')); dream.update(time); journal.update(dt, car.pos);
     visit(dt); hunt(); remember(dt); figure.update(time); landmarks.update(time); sweep(lights, time);
@@ -695,7 +736,7 @@ export async function boot(giveUp: () => void) {
     gates.group.visible = arrive < WAY - 0.9; // the gate just left would stand in front of the lens
     gates.update(camera.position, dt, time, mode !== 'drive' || arrive > 0 || shots % 5 !== 2);
     const film = post.film;
-    film.uTime.value = time; film.uFade.value = (1 - cover) * fade * clamp(Math.abs(dip - 0.5) * (nextCam === 'cabin' ? 5.5 : 4), 0, 1) * (calm && arrive > 0 ? clamp(1 - arrive / 0.45, 0, 1) : 1); film.uWhite.value = 0; film.uShake.value = calm ? 0 : shake;
+    film.uTime.value = time; film.uDark.value = ride || inLibrary(camera.position) ? 0 : gloom; film.uFade.value = (1 - cover) * fade * clamp(Math.abs(dip - 0.5) * (nextCam === 'cabin' ? 5.5 : 4), 0, 1) * (calm && arrive > 0 ? clamp(1 - arrive / 0.45, 0, 1) : 1); film.uWhite.value = 0; film.uShake.value = calm ? 0 : shake;
     film.uSpeed.value = calm ? 0 : damp(film.uSpeed.value, clamp((Math.abs(car.speed) - 38) / 60 + rushed * (inCabin() ? 0.35 : 1.4), 0, 1.6), 4, dt);
     if (mode === 'drive') { const s = sceneAt(car.pos.x, car.pos.z); audio.hear(s, dt); audio.listen(time, depth(car.pos.y, s, underSlab(car.pos))); }
     audio.drive({ speed: car.speed, throttle: k.throttle, boost: k.boost, inside: inCabin() }); hull = Math.min(1, hull + dt * 0.02);
@@ -713,13 +754,13 @@ export async function boot(giveUp: () => void) {
   const box = (x0: number, x1: number, z0: number, z1: number, h: number) => new THREE.Box3(new THREE.Vector3(x0, -h, z0), new THREE.Vector3(x1, h, z1));
   const far: [THREE.Object3D, THREE.Box3][] = [[shore.group, box(-9000, 9000, 700, 9000, 2500)], [desert.group, box(700, 6000, -3000, 4000, 900)], [nails.group, box(-640, -510, 120, 260, 160)]];
   const sight = new THREE.Frustum(), sightM = new THREE.Matrix4(), corner = new THREE.Vector3(), CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
-  for (const g of [shore.group, desert.group, nails.group, spiders.group, planets.group]) g.traverse((o) => o.layers.set(NO_REFLECT));
+  for (const g of [shore.group, desert.group, nails.group, spiders.group, planets.group, chamber.group, library.group, sponge.group, bloom.group, firestorm.group]) g.traverse((o) => o.layers.set(NO_REFLECT));
   function draw() {
     camera.updateMatrixWorld(); sight.setFromProjectionMatrix(sightM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const [g, b] of far) if (g.visible && !sight.intersectsBox(b)) g.visible = false;
     // The shore is all south of the city: from in front of it, it can only be seen if some corner of the view points south
     if (shore.group.visible && camera.position.z < 700 && CORNERS.every(([x, y]) => corner.set(x, y, 1).unproject(camera).sub(camera.position).z <= 0)) shore.group.visible = false;
-    for (const o of [drift, stars.mesh, fires.mesh, echoes.group]) setPointScale(o, renderer.domElement.height, camera.fov); setPointScale(moth.group, renderer.domElement.height, camera.fov); setPointScale(figure.mesh, renderer.domElement.height, camera.fov); setPointScale(boardSet.group, renderer.domElement.height, camera.fov); for (const g of [gallery, yard, monuments, journal, desert, dandelion]) setPointScale(g.group, renderer.domElement.height, camera.fov); if (ride) setPointScale(ride.trip.scene, renderer.domElement.height, camera.fov);
+    for (const o of [drift, stars.mesh, fires.mesh, echoes.group, fleets, chamber.group, forms.points, spiral.points, visions.points, firestorm.points]) setPointScale(o, renderer.domElement.height, camera.fov); setPointScale(moth.group, renderer.domElement.height, camera.fov); setPointScale(figure.mesh, renderer.domElement.height, camera.fov); setPointScale(boardSet.group, renderer.domElement.height, camera.fov); for (const g of [gallery, yard, monuments, journal, desert, dandelion]) setPointScale(g.group, renderer.domElement.height, camera.fov); if (ride) setPointScale(ride.trip.scene, renderer.domElement.height, camera.fov);
     renderer.info.reset(); post.composer.render();
   }
 
@@ -745,7 +786,7 @@ export async function boot(giveUp: () => void) {
     car, camera, renderer, scene, post, weather: (r: number | null) => holdWeather(r === null ? null : { rain: r }), go, start, open, seen, boards, camPos, camLook, city, setCam: (c: Cam) => setCam(c, true),
     /** Skip ahead without waiting for real time. */
     skip(seconds: number) { for (let t = 0; t < seconds; t += 1 / 30) frame(1 / 30); draw(); },
-    sky, star, stars, fires, ground, photo, echoes, tape, /** Play a tape as if it were the last visit's. */ haunt(raw: string) { past = Tape.load(raw); replay = AHEAD; },
+    sky, star, stars, fires, visions, ground, photo, echoes, tape, /** Play a tape as if it were the last visit's. */ haunt(raw: string) { past = Tape.load(raw); replay = AHEAD; },
     /** Into the black hole; `ride(t)` jumps to a moment of it. */ fall: fallIn, ride(t: number) { if (!ride) return false; ride.t = Math.min(t, TOTAL); cover = 0; snap = true; frame(1 / 60); for (let i = 0; i < 20; i++) { ride && (ride.t = t); frame(1 / 60); } draw(); return true; },
     get universe() { return universe(); }, deal: (u: number) => cosmos.deal(u), get song() { return audio.playing?.title ?? null; }, get riding() { return ride?.leg ?? null; }, get ratio() { return ratio; }, get near() { return near; }, get auto() { return auto; },
   } });
