@@ -22,6 +22,9 @@ export const ECHO_LINES: Record<string, Line> = {
 export const PLACE_LINES: Record<string, Line> = {
   bar: { from: 'The Last Set', text: 'He plays the same song every night. He says it isn’t finished yet.' },
   window: { from: 'Sixth floor', text: 'Two people, one umbrella, no hurry. The light has been on since the last rain.' },
+  hubble: { from: 'Hubble', text: 'Less than 500 km above home, 0.002 light seconds. Looking up since 1990.' },
+  webb: { from: 'James Webb', text: 'Five light seconds from home. It sees light that left more than 13 billion years ago.' },
+  voyager: { from: 'Voyager 1', text: 'One light day from home since November 2026. Nothing we made has gone further. It carries a golden record, in case someone listens.' },
   fish: { from: 'City notice', text: 'The river was filled in long ago. The fish was not told.' },
   station: { from: 'Platform 2', text: 'The last train is late. It has been late for eleven years. She brought an umbrella anyway.' },
   booth: { from: 'Unknown number', text: 'If you can hear this, I got home. You can stop driving now. Or don’t.' },

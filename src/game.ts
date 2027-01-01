@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeBent } from './world/bent';
 import { makeWarm } from './world/warm';
 import { Sound } from './audio/sound';
-import { buildCity, clearPath } from './core/city';
+import { buildCity } from './core/city';
 import { cameraFraction, driveTo, grounded, heading, idle, newCar, park, stepCar, type Controls } from './core/flight';
 import { clamp, damp, dist, lerp, wrapAngle, type V3 } from './core/math';
 import { FilmCrew } from './core/film';
@@ -20,7 +20,7 @@ import { stops } from './data/profile';
 import { AWARD_LINE, ECHO_LINES, HOURS_LINE, PLACE_LINES, RADIO, TRIP_LINES, type Line } from './data/radio';
 import { panelHtml } from './ui/content';
 import { Input } from './ui/controls';
-import { drawAux, drawDials, drawSignal, screen } from './ui/dials';
+import { drawAux, drawDials, drawSignal, screen, type NavState } from './ui/dials';
 import { elsewhere, holdWeather, NO_REFLECT, setMood, setSeason, shared } from './world/atmosphere';
 import { makeBlackHole } from './world/blackhole';
 import { makeBoards } from './world/boards';
@@ -54,6 +54,7 @@ import { makeDream } from './world/dream';
 import { makeJournal } from './world/journal';
 import { makeMonuments } from './world/monuments';
 import { makeYard } from './world/yard';
+import { makeCraft } from './world/craft';
 import { beyond, doorNear, DOORS, driveOff, gatesSeen, leads, HOME, origin, outlet, pass, stray, tieKnot, universe, wayIn } from './core/doors';
 import { ANGELS } from './data/angels';
 import { SUNS } from './data/suns';
@@ -85,7 +86,6 @@ import { makeGallery } from './world/gallery';
 import { makeDecks } from './world/decks';
 import { makeLandmarks } from './world/landmarks';
 import { makePost } from './world/post';
-import { RoadSign } from './world/roadsign';
 import { makeColumns, makeNameSign, makeScreens, makeSigns, posterAtlas } from './world/signs';
 import { cull, makeStreet } from './world/street';
 import { makeSky } from './world/sky';
@@ -146,8 +146,8 @@ export async function boot(giveUp: () => void) {
   const landmarks = makeLandmarks(city); town.add(landmarks.group);
   const boardSet = await makeBoards(boards, coarse ? 0.5 : 1, renderer.capabilities.getMaxAnisotropy()); town.add(boardSet.group);
   const gallery = makeGallery(coarse, renderer.capabilities.getMaxAnisotropy()); scene.add(gallery.group);
-  const calculus = makeCalculus(), yard = makeYard(), monuments = makeMonuments(coarse), dream = makeDream(coarse), journal = makeJournal(coarse); const desert = makeDesert(coarse), shore = makeShore(coarse), planets = makePlanets(coarse), hands = makeHands(coarse), cicadas = makeCicadas(coarse); const clock = makeClock(coarse), chrome = makeChrome(coarse), fractal = makeFractal(coarse), nails = makeNails(coarse), dandelion = makeDandelion(coarse);
-  const spiders = makeSpiders(city, coarse); scene.add(clock.group, chrome.group, fractal.group, nails.group, dandelion.group, spiders.group, desert.group, shore.group, planets.group, hands.group, cicadas.group, makeScreen(), makeJade(coarse), makeStream(), journal.group, calculus.group, yard.group, monuments.group, dream.group);
+  const calculus = makeCalculus(), craft = makeCraft(), yard = makeYard(), monuments = makeMonuments(coarse), dream = makeDream(coarse), journal = makeJournal(coarse); const desert = makeDesert(coarse), shore = makeShore(coarse), planets = makePlanets(coarse), hands = makeHands(coarse), cicadas = makeCicadas(coarse); const clock = makeClock(coarse), chrome = makeChrome(coarse), fractal = makeFractal(coarse), nails = makeNails(coarse), dandelion = makeDandelion(coarse);
+  const spiders = makeSpiders(city, coarse); scene.add(clock.group, chrome.group, fractal.group, nails.group, dandelion.group, spiders.group, desert.group, shore.group, planets.group, hands.group, cicadas.group, makeScreen(), makeJade(coarse), makeStream(), journal.group, calculus.group, craft.group, yard.group, monuments.group, dream.group);
   const hours = placeHours(city, ids), knownHours = new Set((store.get(HOURS) ?? '').split(',').map(Number).filter((n) => hours.some((h) => h.n === n))), hourSet = makeHours(hours, knownHours), fleets = makeFleets(planFleets(city), coarse), parade = makeParade(coarse), chamber = makeChamber(renderer.capabilities.getMaxAnisotropy()); scene.add(hourSet.group, fleets, parade.group, chamber.group); const forms = makeForms(coarse), chess = makeChess(coarse); const way = planWay(city), spiral = makeSpiral(way), library = makeLibrary(renderer.capabilities.getMaxAnisotropy()), sponge = makeSponge(coarse), bloom = makeBloom(coarse), origami = makeOrigami(coarse), visions = makeVisions(coarse, calm), firestorm = makeFirestorm(coarse), ruin = makeRuin(coarse); scene.add(origami.group, visions.group, firestorm.group, ruin.group, forms.group, chess.group, spiral.group, library.group, sponge.group, bloom.group);
   await say('Following the light');
   const figure = makeFigure(coarse ? 0.6 : 1), moth = makeMoth(coarse), model = makeCar();
@@ -229,13 +229,17 @@ export async function boot(giveUp: () => void) {
   $('keys').innerHTML = coarse
     ? '<p>Left stick drives and steers. Up and Down change height, Boost goes fast. Tap a billboard to fly to it. Tap the top edge for the list and settings.</p><p>There is no map. Glowing rings are portals: drive up to one and choose to go through. Amber leads somewhere new, blue is one you know.</p>'
     : '<dl><dt>W S</dt><dd>Drive, brake</dd><dt>A D</dt><dd>Steer</dd><dt>Space C</dt><dd>Up, down</dd><dt>Shift</dt><dd>Boost</dd><dt>E</dt><dd>Read a billboard, enter a portal</dd><dt>T</dt><dd>Tour</dd><dt>V</dt><dd>Change view</dd><dt>M N</dt><dd>Sound, volumes</dd><dt>P</dt><dd>Take a postcard</dd></dl><p>Arrow keys and game controllers work too. Click any billboard to go there. Move the mouse to the top edge for the list and settings.</p><p>There is no map. Glowing rings are portals: drive up to one and choose to go through. Amber leads somewhere new, blue is one you know.</p>';
-  /** All the city has to say is on road signs: `said` for news and voices, `ask` for what E would do here. The same
-   *  words go to a hidden status line for screen readers. Nothing is written over the picture (Yunus asked). */
-  const said = new RoadSign('say'), ask = new RoadSign('ask'); scene.add(said.group, ask.group);
-  const tell = (from: string, text: string, secs: number, code = false) => { $('note').textContent = [from, text].filter(Boolean).join(': '); said.show({ head: from, body: text, code }, secs); };
+  /** What the city says is small and out of the way (Yunus asked): on the screen of the dashboard (`dash`), or as one tiny
+   *  line in the corner when that screen is not in sight. It goes by itself. `#note` has the same words for screen readers. */
+  let word: NavState['word'] = null, wordEnd = 0, offerText = '', onDash = false;
+  const tell = (from: string, text: string, secs: number) => {
+    $('note').textContent = [from, text].filter(Boolean).join(': '); word = { from, text }; wordEnd = time + secs;
+    const el = $('line'); el.className = 'on'; el.innerHTML = '<b></b> <span></span>'; el.children[0].textContent = from; el.children[1].textContent = text;
+  };
+  const hush = () => { word = null; $('line').classList.remove('on'); };
   const note = (t: string, ms = 4200) => tell('', t, ms / 1000);
   /** Someone on the air: a line of radio, or a voice from a place you are passing. */
-  const speak = (l: Line, code = false) => { onAir = 3.4 + l.text.length * 0.062; tell(l.from, l.text, onAir, code); };
+  const speak = (l: Line) => { onAir = 3.4 + l.text.length * 0.062; tell(l.from, l.text, onAir); };
   let onAir = 9, quiet = 0, zone: DistrictId | null = null; const heard = new Set<string>(), turnOf: Partial<Record<DistrictId, number>> = {};
   const hoursNew = knownHours.size < hours.length;
   function listen(dt: number) {
@@ -249,7 +253,7 @@ export async function boot(giveUp: () => void) {
     if (h) { knownHours.add(h.n); hourSet.find(h.n); store.set([...knownHours].join(), HOURS); quiet = Math.min(quiet, 20); speak({ from: h.says, text: h.text }); return; }
     if (knownHours.size === hours.length && !heard.has('hours')) { heard.add('hours'); if (hoursNew) { quiet = 0; speak(HOURS_LINE); return; } }
     const i = SUNS.findIndex((s, j) => !heard.has('sun' + j) && dist(car.pos, sunAt(j, time)) < 46 + s.r);
-    if (i >= 0) { heard.add('sun' + i); quiet = Math.min(quiet, 20); speak({ from: SUNS[i].name, text: SUNS[i].fact }); return; }
+    if (i >= 0) { heard.add('sun' + i); quiet = Math.min(quiet, 20); speak({ from: SUNS[i].name, text: `${SUNS[i].far}. ${SUNS[i].fact}` }); return; }
     if (quiet > 52) { quiet = 0; const i = turnOf[z] ?? 0; turnOf[z] = i + 1; speak(RADIO[z][i % RADIO[z].length]); }
   }
   const setTour = () => { $('tour').setAttribute('aria-pressed', String(!!auto?.tour)); };
@@ -315,10 +319,11 @@ export async function boot(giveUp: () => void) {
   /** Each fall has a number, so one that was called off cannot start late. `ready` lets the screen go dark. */
   let fallNo = 0, ready = false;
   const LEAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
-  const leaveKey = () => { const pr = $('prompt'); ask.clear(); pr.className = 'out'; pr.removeAttribute('style'); pr.hidden = false; pr.innerHTML = LEAVE; pr.setAttribute('aria-label', 'Leave the black hole (Esc)'); };
-  /** The words are on the sign in the street; the button is an unseen area over it, for a finger, a mouse and the keyboard. */
-  const offerSign = (head: string, does: string, plate: string, ink: string) => { const pr = $('prompt'); pr.className = ''; pr.hidden = false; pr.textContent = ''; pr.setAttribute('aria-label', `${head}: ${does}`); ask.show({ head, body: does, key: coarse ? 'tap' : 'E', plate, ink }); };
-  const noOffer = () => { $('prompt').hidden = true; ask.drop(); };
+  const leaveKey = () => { const pr = $('prompt'); pr.className = 'out'; pr.hidden = false; pr.innerHTML = LEAVE; pr.setAttribute('aria-label', 'Leave the black hole (Esc)'); };
+  /** One small key with no words: something here answers to it. It dims by itself after a moment. */
+  const TAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="9"/></svg>';
+  const offerKey = (what: string) => { const pr = $('prompt'); pr.hidden = true; void pr.offsetWidth; pr.className = ''; pr.hidden = false; pr.innerHTML = coarse ? TAP : 'E'; pr.setAttribute('aria-label', what); offerText = what; };
+  const noOffer = () => { $('prompt').hidden = true; offerText = ''; };
   const callOff = () => { audio.cue('close'); fallNo++; falling = false; noOffer(); note('Not yet. The black hole can wait.'); };
   function fallIn() {
     if (falling || ride || mode !== 'drive') return;
@@ -328,15 +333,15 @@ export async function boot(giveUp: () => void) {
     void prepare().finally(() => clearTimeout(late)).then(async (k) => {
       if (no !== fallNo) return; ready = true;
       while (cover < 1 && no === fallNo) await new Promise((r) => setTimeout(r, 30));
-      if (no !== fallNo) return; auto = null; setTour(); if (panel) close(); said.clear(); ask.clear();
+      if (no !== fallNo) return; auto = null; setTour(); if (panel) close(); hush();
       const from = nextCam ?? cam; cam = 'chase'; nextCam = null; dip = 0; camCut(); falling = false; tunnel.show(gates.mirrors(), universe() + 1); ride = { t: 0, leg: '', rider: new Rider(), from, ...k };
-      k.trip.scene.add(model.group, tunnel.mesh, said.group, ask.group); post.world.scene = k.trip.scene; document.documentElement.dataset.trip = ''; near = null; asked = ''; $('stops').querySelectorAll('.here').forEach((q) => q.classList.remove('here'));
+      k.trip.scene.add(model.group, tunnel.mesh); post.world.scene = k.trip.scene; document.documentElement.dataset.trip = ''; near = null; asked = ''; $('stops').querySelectorAll('.here').forEach((q) => q.classList.remove('here'));
       leaveKey();
     }).catch(() => { if (no !== fallNo) return; falling = false; noOffer(); note('The black hole is quiet tonight. Come back in a while.'); });
   }
   function leave() {
     if (!ride) return;
-    const { from } = ride; ride = null; audio.cue('arrive'); year = ''; said.clear(); scene.add(model.group, said.group, ask.group); post.world.scene = scene; delete document.documentElement.dataset.trip; noOffer(); input.clear();
+    const { from } = ride; ride = null; audio.cue('arrive'); year = ''; hush(); scene.add(model.group); post.world.scene = scene; delete document.documentElement.dataset.trip; noOffer(); input.clear();
     // It never lets go of you in the same place twice, until you have seen them all
     const out = stray(); Object.assign(car, newCar()); Object.assign(car.pos, out.pos); car.yaw = out.yaw; car.speed = 20; store.set(gatesSeen().join(), GATES); store.set(origin(), ORIGIN); if (out.done) store.set('1', ROUNDS); cosmos.deal(universe()); before = 0; accel = 0; cam = from; camCut(); setMood(airOf(car.pos), 100); setSeason(car.pos, 100, 1); arrive = 0; scene.add(tunnel.mesh);
     // Time starts again, so the night's first drive sets off once more
@@ -411,15 +416,14 @@ export async function boot(giveUp: () => void) {
 
   /** A postcard of this moment, drawn once at full size whatever the frame rate allows. */
   let posing = false;
-  const signs = (on: boolean) => { for (const s of [said, ask]) s.group.scale.setScalar(on ? 1 : 0); }; // `hang` sizes them again
   async function photo() {
     if (posing || mode !== 'drive' || falling || panel) return; posing = true; audio.cue('photo');
     const was = ratio, now = new Date(), where = ride ? 'inside the black hole' : placeName().toLowerCase(), home = /^(localhost|127\.)/.test(location.hostname) ? [] : [location.host + location.pathname.replace(/\/$/, '')];
     let card: Promise<Blob | null>;
     try {
-      ratio = Math.max(was, Math.min(3, (coarse ? 1600 : 1920) / Math.max(innerWidth, innerHeight))); resize(); signs(false); draw();
+      ratio = Math.max(was, Math.min(3, (coarse ? 1600 : 1920) / Math.max(innerWidth, innerHeight))); resize(); draw();
       card = postcard(canvas, ['night drive', where, `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, ...(universe() ? [`universe ${universe() + 1}`] : []), `${sky.length} ${sky.length === 1 ? 'star' : 'stars'}`, ...home].join('  /  '), sky, places);
-    } finally { signs(true); ratio = was; resize(); draw(); settle = 0; }
+    } finally { ratio = was; resize(); draw(); settle = 0; }
     fade = Math.min(fade, 0.3); // the shutter
     try {
       const b = await card, how = b ? await hand(b, `night-drive-${now.getHours()}${String(now.getMinutes()).padStart(2, '0')}.jpg`, coarse) : null;
@@ -476,7 +480,7 @@ export async function boot(giveUp: () => void) {
     const o = offer; if (mode !== 'drive' || going || falling || ride || panel) return;
     if (!o) { if (near) open(near); return; }
     if (o.kind === 'hole') fallIn();
-    else if (o.kind === 'light') { riding = true; audio.cue('go'); note('Riding the light. Steer to let go.', 3600); }
+    else if (o.kind === 'light') { riding = true; audio.cue('go'); note('Riding the light. Steer to let go.'); }
     else { audio.cue('portal'); going = { to: o, t: 0, from: { ...car.pos } }; riding = false; held = 0; setHelp(false); tunnel.show(gates.mirrors(o.gate, o.way), universe() + 1); }
   }
   /** Drawn into the portal, then out on its other side. */
@@ -531,7 +535,7 @@ export async function boot(giveUp: () => void) {
     if (done) { store.set('1', ROUNDS); quiet = 0; auto = null; speak({ from: 'The portal', text: 'You have been everywhere, and you are back where you were. It was all one place.' }); return; }
     if (seenNow.length === n) return; quiet = 0;
     if (first) speak({ from: 'The portal', text: 'Every portal leads somewhere different. When you have seen everything, you will be back where you were.' });
-    else note(`${seenNow.length} of ${DOORS.length} portals`, 3200);
+    else note(`${seenNow.length} of ${DOORS.length} portals`);
   }
 
   function guide(dt: number, id: string | null) {
@@ -578,7 +582,9 @@ export async function boot(giveUp: () => void) {
   let year = '';
   function years(leg: string, k: number) {
     const a = ageAt(k), next = leg !== 'end' || (k > FINAL && k < FINAL + 0.05) ? '' : k > FINAL ? 'last' : String(a.power); if (next === year) return; year = next;
-    if (next === 'last') tell('You\u2019re gonna carry that weight.', '', 0); else if (next) said.show({ head: `10^${a.power} years`, body: a.note }, 0, true); else said.drop();
+    if (!next) { hush(); return; } const el = $('line'); word = null; el.className = next === 'last' ? 'on weight' : 'on';
+    if (next === 'last') el.textContent = 'You\u2019re gonna carry that weight.'; else el.innerHTML = `10<sup>${a.power}</sup> years: ${a.note}`;
+    $('note').textContent = next === 'last' ? el.textContent : `10 to the power of ${a.power} years: ${a.note}`;
   }
   /** Five small cicadas are hidden outside the tour. Each one turns more of a message back into words. */
   const caught = new Set((store.get(HUNT) ?? '').split(',').filter(Boolean).map(Number).filter((i) => i in CICADAS));
@@ -597,7 +603,7 @@ export async function boot(giveUp: () => void) {
     if (mode !== 'drive' || panel || auto) return;
     const i = CICADAS.findIndex((c, n) => !caught.has(n) && dist(car.pos, c) < CATCH); if (i < 0) return;
     caught.add(i); store.set([...caught].join(), HUNT); quiet = 0;
-    speak({ from: `Cicada ${caught.size}/${CICADAS.length}`, text: reading(caught) }, true);
+    speak({ from: `Cicada ${caught.size}/${CICADAS.length}`, text: reading(caught) });
   }
 
   /** How near the closest thing is that has not been found yet, 0..1. */
@@ -718,8 +724,8 @@ export async function boot(giveUp: () => void) {
   /** One frame inside the black hole. Returns false when it is over. */
   function fly(dt: number): boolean {
     const r = ride!, m = momentAt(r.t += dt); if (!m) return false;
-    years(m.leg, m.k);
     if (m.leg !== r.leg) { r.leg = m.leg; r.trip.show(m.leg); r.rider = new Rider(); snap = true; onAir = 0; speak(TRIP_LINES[m.leg]); }
+    if (word && time > wordEnd) hush(); years(m.leg, m.k);
     const c = input.read(), p = portrait(), film = post.film, rush = m.leg === 'fall' ? m.k : m.leg === 'time' ? 0.45 : m.leg === 'world' ? 0.12 : 0;
     r.rider.step(dt, c.steer, clamp(c.lift + c.throttle, -1, 1), reachOf(m.leg, m.k)); r.carAt(m.leg, m.k, r.rider, spot);
     const hover = calm ? 0 : Math.sin(time * 1.3) * 0.16; model.group.position.set(spot.at.x, spot.at.y + hover, spot.at.z); model.group.rotation.set(spot.pitch * 0.8, -spot.yaw * 0.7, (calm ? 0 : r.rider.roll + (m.leg === 'fall' ? Math.sin(m.k * 3) * 0.5 * m.k : 0)) + Math.sin(time * 0.9) * 0.012, 'YXZ');
@@ -734,20 +740,14 @@ export async function boot(giveUp: () => void) {
     const white = calm ? 0 : m.white, dark = Math.max(m.dark, calm ? m.white : 0, cover); film.uTime.value = time; film.uFade.value = 1 - dark; film.uWhite.value = 0;
     const at = LEGS.findIndex((l) => l.id === m.leg), late = m.k > 0.5, a = LEGS[late ? at : Math.max(0, at - 1)].id, b2 = LEGS[late ? Math.min(LEGS.length - 1, at + 1) : at].id; tunnel.uniforms.uA.value.setRGB(...TONES[a]); tunnel.uniforms.uB.value.setRGB(...TONES[b2]); tunnel.uniforms.uMix.value = late ? white * 0.5 : 1 - white * 0.5; tunnel.set(white, back + 9, dt, camera.aspect);
     film.uShake.value = 0; film.uSpeed.value = calm ? 0 : rush * 0.8; shared.uFlash.value = 0;
-    audio.update({ ...still(), scene: 'trip', inside: false, ground: 0, speed: 46 + rush * 40, throttle: 0.5 }, earAt(), time, 1, false, dt); shots++; hang(dt); return true;
+    audio.update({ ...still(), scene: 'trip', inside: false, ground: 0, speed: 46 + rush * 40, throttle: 0.5 }, earAt(), time, 1, false, dt); shots++; return true;
   }
 
   const by = (id: string) => dist(car.pos, SPOTS[id]) < SPOTS[id].r * 1.5;
   /** Everything that wakes, sleeps or thins out with distance from the eye. */
   let gloom = 0;
-  const scenery = (eye: THREE.Vector3, dt: number) => { desert.group.visible = true; /* `draw` hides it when it is out of view */ desert.update(time, eye); parade.update(time, eye); forms.update(time, eye); shapes.update(eye, time, dt); chess.update(time, eye); spiral.update(eye); library.update(eye); sponge.update(time, eye); bloom.update(eye); origami.update(time, eye); visions.update(dt, eye); firestorm.update(eye); gloom = ruin.update(time, eye, car.pos); chamber.update(eye); shore.update(eye); planets.update(time, eye); hands.update(time, eye); cicadas.update(time, eye, caught); spiders.update(eye, dt); clock.update(time, eye); chrome.update(time, eye); fractal.update(eye); nails.update(eye); dandelion.update(eye); monuments.update(dt, time, by); };
+  const scenery = (eye: THREE.Vector3, dt: number) => { desert.group.visible = true; /* `draw` hides it when it is out of view */ desert.update(time, eye); parade.update(time, eye); forms.update(time, eye); shapes.update(eye, time, dt); chess.update(time, eye); craft.update(eye); spiral.update(eye); library.update(eye); sponge.update(time, eye); bloom.update(eye); origami.update(time, eye); visions.update(dt, eye); firestorm.update(eye); gloom = ruin.update(time, eye, car.pos); chamber.update(eye); shore.update(eye); planets.update(time, eye); hands.update(time, eye); cicadas.update(time, eye, caught); spiders.update(eye, dt); clock.update(time, eye); chrome.update(time, eye); fractal.update(eye); nails.update(eye); dandelion.update(eye); monuments.update(dt, time, by); };
   let wet = 0, flashAt = 14, flash = 0;
-  /** The road signs, after the camera has moved. The button lies over its sign, at least a finger wide. */
-  const eyeAt = new THREE.Vector3(), clearTo = (p: THREE.Vector3) => !!ride || clearPath(city, camera.position, p, 2.5);
-  function hang(dt: number) {
-    const cut = eyeAt.distanceToSquared(camera.position) > 900; eyeAt.copy(camera.position); const v = { camera, calm, cut, inside: inCabin(), open: clearTo }; said.update(dt, v); ask.update(dt, v);
-    if (ask.shown && shots % 3 === 0) { const a = ask.at, w = Math.max(48, a.w * innerWidth), h = Math.max(48, a.h * innerHeight); $('prompt').style.cssText = `width:${w.toFixed()}px;height:${h.toFixed()}px;transform:translate(${(a.x * innerWidth - w / 2).toFixed()}px,${(a.y * innerHeight - h / 2).toFixed()}px)`; }
-  }
   function frame(dt: number) {
     time += dt; shared.uTime.value = time; input.poll();
     if (ride) { if (fly(dt)) return; cover = 1; leave(); }
@@ -781,8 +781,8 @@ export async function boot(giveUp: () => void) {
     offer = offered(); const words = offer && wording(offer), key = words ? words.join() : id ?? '';
     if (key !== asked) {
       asked = key;
-      if (words) audio.cue('offer'); if (words) offerSign(words[0], words[1], '#17191c', '#f4ead6');
-      else if (id) { const s = stops.find((q) => q.id === id)!; offerSign(s.name, 'read more', s.color, s.ink); }
+      if (words) audio.cue('offer'); if (words) offerKey(words.join(': '));
+      else if (id) { offerKey(`${stops.find((q) => q.id === id)!.name}: read more`); }
       else noOffer();
     }
     if (b && Math.abs(car.speed) < 30) { dwell += dt; if (dwell > 1.4) read(b.id); }
@@ -817,10 +817,12 @@ export async function boot(giveUp: () => void) {
     if (shots % 4 === 1 && mode === 'drive') {
       const g = auto ? { name: stops.find((s) => s.id === auto!.id)!.name } : null;
       if (shots % 32 === 1) closeBy = restless();
-      const nav = { car, boost: k.boost, time, district: placeName(), goal: g, signal: closeBy, found: seen.size, total: ids.length, ground: grounded(car), throttle: k.throttle, rain: wet, snow: shared.uSnow.value, hull, station: RADIO[zoneOf()][0].from };
+      const nav = { car, boost: k.boost, time, district: placeName(), goal: g, signal: closeBy, found: seen.size, total: ids.length, ground: grounded(car), throttle: k.throttle, rain: wet, snow: shared.uSnow.value, hull, station: RADIO[zoneOf()][0].from, word: onDash ? word : null, offer: onDash ? offerText : '' };
       const slowOne = shots % 8 === 1; if (inCabin()) { drawDials(dials, nav); if (slowOne) drawAux(aux, nav); } if (inCabin()) { drawSignal(signal, nav); cabin.refresh(slowOne); }
     }
-    shots++; hang(dt);
+    if (word && time > wordEnd) hush(); if (shots % 8 === 0) document.documentElement.classList.toggle('dash', onDash = innerHeight > 560 && inCabin() && cabin.reads());
+    if (onDash && offerText && shots % 4 === 0) { const b = cabin.seat(), st = $('prompt').style, pc = (v: number) => `${(v * 100).toFixed(1)}%`; st.setProperty('--x', pc(b.left)); st.setProperty('--y', pc(b.top)); st.setProperty('--w', pc(b.right - b.left)); st.setProperty('--h', pc(b.bottom - b.top)); }
+    shots++;
   }
   // Large places are left out whole when they are out of view; they draw most of the triangles. Tall both ways: the mirror looks from below.
   const box = (x0: number, x1: number, z0: number, z1: number, h: number) => new THREE.Box3(new THREE.Vector3(x0, -h, z0), new THREE.Vector3(x1, h, z1));
@@ -843,10 +845,10 @@ export async function boot(giveUp: () => void) {
   await say('Lighting the stars');
   // Shaders: the nearest ones now, the rest during the title (`warm.ts`)
   renderer.debug.checkShaderErrors = import.meta.env.DEV; frame(0.001);
-  const warm = makeWarm(renderer, scene, camera, post.composer.renderTarget1, [model.group, dome, hole, ground, town, said.group, ask.group, moth.group]);
+  const warm = makeWarm(renderer, scene, camera, post.composer.renderTarget1, [model.group, dome, hole, ground, town, moth.group]);
   for (const from = performance.now(); warm.left && (!warm.open || performance.now() - from < 2000) && performance.now() - from < 9000;) { warm.work(40); await breathe(); }
-  // Draw the cockpit, the signs and the film camera's view once behind the loading screen, or the first click would stop to build them
-  cabin.enabled = cabin.mask.visible = true; model.inside(true); said.show({ head: '.', body: '.' }, 0.1); frame(0.001); cabin.refresh(true); draw(); said.clear(); cabin.enabled = cabin.mask.visible = false; model.inside(false);
+  // Draw the cockpit and the film camera's view once behind the loading screen, or the first click would stop to build them
+  cabin.enabled = cabin.mask.visible = true; model.inside(true); frame(0.001); cabin.refresh(true); draw(); cabin.enabled = cabin.mask.visible = false; model.inside(false);
   frame(0.001); draw();
   document.documentElement.classList.add('ready');
   setTimeout(() => $('loader').remove(), 1400);

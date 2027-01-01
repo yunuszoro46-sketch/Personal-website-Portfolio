@@ -212,6 +212,18 @@ export class Cabin extends Pass {
     const c = this.camera; c.position.copy(EYE).add(this.sway); c.rotation.set(s.look.pitch, -s.look.yaw, -s.look.roll, 'YXZ');
     c.updateProjectionMatrix(); c.updateMatrixWorld(); (this.mask.material as THREE.ShaderMaterial).uniforms.uM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
   }
+  /** Whether the driver can see the whole screen that carries the city's words: looking up at the sky takes it out of view. */
+  reads(): boolean { const b = this.seat(); return b.left > -0.01 && b.right < 1.01 && b.bottom < 1.015; }
+  /** Where that screen is in the window right now, in parts of its width and height from the top left: it moves with the driver's head. */
+  seat() {
+    const b = { left: 9, right: -9, top: 9, bottom: -9 }, v = this.spot;
+    for (const i of [-0.5, 0.5]) for (const j of [-0.5, 0.5]) {
+      v.set(i * NAV.w, j * NAV.h, 0).applyEuler(this.lean); v.x += NAV.pos[0]; v.y += NAV.pos[1]; v.z += NAV.pos[2]; v.project(this.camera);
+      const x = (v.x + 1) / 2, y = (1 - v.y) / 2; b.left = Math.min(b.left, x); b.right = Math.max(b.right, x); b.top = Math.min(b.top, y); b.bottom = Math.max(b.bottom, y);
+    }
+    return b;
+  }
+  private spot = new THREE.Vector3(); private lean = new THREE.Euler(...NAV.rot, 'YXZ');
   /** Call after the canvases were redrawn. */
   refresh(aux: boolean) { this.dials.needsUpdate = true; this.signal.needsUpdate = true; if (aux) this.aux.needsUpdate = true; }
 

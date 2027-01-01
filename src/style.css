@@ -79,15 +79,25 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #hud::after { content: ""; position: absolute; left: 50%; top: max(7px, env(safe-area-inset-top)); width: 44px; height: 3px; margin-left: -22px; background: var(--paper); opacity: .3; transition: opacity .3s; }
 .bars #hud::after, [data-trip] #hud::after { opacity: 0; }
 [data-cam="film"] #stops { display: none; }
-/* What the city says is on its road signs (world/roadsign.ts). Here it is only for screen readers */
+/* What the city says, for screen readers */
 #note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* An unseen area over the sign that offers something */
-#prompt { position: absolute; left: 0; top: 0; background: none; border-radius: 8px; }
+/* The same, for the eyes: one small line in the corner, when the dashboard cannot show it */
+#line { position: absolute; left: var(--edge); bottom: max(var(--edge), env(safe-area-inset-bottom)); max-width: min(38ch, calc(100% - 2 * var(--edge))); font-size: .8rem; line-height: 1.5; color: #e9dfcb; text-shadow: 0 1px 4px #000, 0 0 2px #000, 0 0 10px #000; font-variant-numeric: tabular-nums; opacity: 0; visibility: hidden; transition: opacity .9s, visibility .9s; }
+#line.on { opacity: 1; visibility: visible; }
+#line b { font-weight: 400; color: #ffb27a; } #line sup { font-size: .8em; line-height: 0; }
+.coarse #line { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 170px); left: 20px; }
+html[data-trip] #line.weight { left: 0; right: 0; bottom: 66%; max-width: none; text-align: center; font-size: .95rem; }
+.dash[data-cam="cabin"]:not([data-trip]) #line { opacity: 0; }
+/* There the key lies unseen over the dashboard screen that names it */
+.dash[data-cam="cabin"]:not([data-trip]) #prompt:not(.out) { left: var(--x, 75%); top: var(--y, 74%); bottom: auto; width: var(--w, 18%); height: var(--h, 22%); margin: 0; border: 0; border-radius: 8px; background: none; color: transparent; animation: none; }
+@keyframes dim { to { opacity: .35 } }
+/* One key, no words: something here answers to E or to a tap. Inside the black hole it is the way out */
+#prompt { position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); width: 52px; height: 52px; margin-left: -26px; display: grid; place-items: center; border: 1.5px solid rgb(244 234 214 / .55); border-radius: 50%; background: rgb(11 10 12 / .6); font: 400 1.05rem/1 var(--mono); animation: dawn .4s backwards, dim 1.5s 4s forwards; }
+#prompt:is(:hover, :focus-visible) { animation: none; }
 #prompt:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
-/* Inside the black hole: the way out */
-#prompt.out { left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); top: auto; width: 52px; height: 52px; margin-left: -26px; display: grid; place-items: center; border-radius: 50%; background: rgb(11 10 12 / .6); opacity: .75; }
+#prompt[hidden] { display: none; }
+#prompt.out { border: 0; opacity: .75; animation: none; }
 #prompt.out:is(:hover, :focus-visible) { opacity: 1; }
-#prompt.out[hidden] { display: none; }
 #hud svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px #000); }
 #sound[aria-pressed="true"] .off, #sound[aria-pressed="false"] .on { display: none; }
 /* A billboard's name shows only while it is pointed at */
@@ -181,3 +191,4 @@ html:not(.js) [data-play] { display: none; }
 }
 @media (max-height: 520px) { .coarse :is(#keys, #mix) { right: calc(var(--edge) + 104px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) { #prompt { animation: none !important; } }

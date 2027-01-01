@@ -13,7 +13,8 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - Also in `src/core/`: `hours.ts` (45 wall clocks, numbers in `data/angels.ts`), `parade.ts` (stars by size, `data/suns.ts`), `forms.ts` + `shapes4.ts` (fractal, 4D and chess buildings on their plots), `spiral.ts` (the way of light that carries the car), `origami.ts` (real folds). `outland.ts` also has the library, the sponge, the parted sea and the painted chamber.
 - `src/world/visions.ts` is weather that belongs to one place (volcano, Saturn, aurora, bolts, sprites, falling fire); `firestorm.ts`, `ruin.ts`, `omens.ts` (eclipses, the watching star) are what they say. `solid()` in `world/forms.ts` already declares `uTime` and `vWp` for the fragment shader.
 - The land: `plan.ts` (districts), `planet.ts` (the world is a small planet: positions wrap, shaders bend), `maze.ts` (labyrinth, west), `bent.ts` (streets rolled into a tube, and a street that folds overhead), `sculptures.ts`. Each has its twin in `src/world/`.
-- Words: `core/roadsign.ts` + `world/roadsign.ts` hang every line on a street sign in the scene; `#note` and `#prompt` carry the same words for screen readers and touch.
+- Words: `tell()` in `game.ts` is the only way the city speaks. It shows on the dashboard's right screen (`drawSignal` in `ui/dials.ts`) while the html class `dash` is set (that screen is in sight, `Cabin.reads`), otherwise as one tiny line in the corner (`#line`). `#note` carries the same words for screen readers, and `#prompt` is the small E or tap key.
+- `core/craft.ts` + `world/craft.ts`: Voyager 1, Hubble and James Webb, modelled in real metres, solid, each with its light-time line in `data/radio.ts`.
 - Sound: `core/composer.ts` (the score), `core/soundscape.ts` (what plays where), `src/audio/` (`bake` instruments, `band` plays, `car`, `city`, `touch` cues, `desk` mixer, `sound` joins them).
 - `world/warm.ts` builds the shaders. `world/posters.ts` paints the ads.
 - `src/world/`: one file per thing you see. `atmosphere.ts` has the shared haze and noise. `gates.ts` also has the mirror tunnel, which the black hole trip shares.
@@ -29,7 +30,7 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - Light is HDR until the film pass in `post.ts`, the only place with tone mapping.
 
 - Palette: charcoal #17191C, amber #B66D43, cyan #287F91; crimson #9D333A rare, green #4B9B65 for code, neon and the guide moth. No purple except the temple sky.
-- No big text in the city, only small terminal lines and street signs. Exceptions: one League Gothic title per billboard, clock digits, the chrome figure's question, the Journal tower, the award, the initials on the old screen.
+- No big text in the city, only small terminal lines. Exceptions: one League Gothic title per billboard, clock digits, the chrome figure's question, the Journal tower, the award, the initials on the old screen.
 - Weather and season belong to a place, so rain is not everywhere, and the air blends between places (`airAt`).
 - No map: the city should surprise. The top bar hides until the mouse, a tap or the keyboard reaches it.
 
@@ -59,6 +60,7 @@ Portfolio of Yunus Been Hashem, "the city that remembers": drive a black flying 
 - The street map has a street level as well as the goal's height: under a roof, climbing alone never got the tour from TeamMate to Contact.
 - Autopilot retries with a tighter clearance when it touches a wall, or it would hover there forever.
 - No Bangla script anywhere, screenshots included (Yunus asked). The language button was painted out of `rokkha.webp`; do it again if that picture is replaced.
+- The street signs that carried the words were removed (Yunus asked): they stayed in the view. Words are very small, on the dashboard or in the corner, and go by themselves. Keep the "years" lines and "You're gonna carry that weight." in the black hole trip, and the light years of the stars.
 - Codeforces was taken off the site and the GitHub profile (Yunus asked). Do not add it back.
 - Live at https://yunuszoro46-sketch.github.io/Personal-website-Portfolio/ : pushing to `main` deploys it. `public/cover.jpg` is the link preview.
 - All sound is original and made in the browser; the old songs were removed (Yunus asked). Volume starts low, at 40% (Yunus asked), with four sliders (key N). No sound may hurt or jump: everything goes through `desk.ts`, music melts between places, and mute fades before it suspends. Sounds of space stay faint. `*.mp3` is ignored by git.

@@ -4,6 +4,7 @@ export interface NavState {
   car: Car; boost: boolean; time: number; district: string;
   /** where the autopilot is going */ goal: { name: string } | null; found: number; total: number; /** 0..1, how near the closest unseen thing is */ signal: number;
   /** 0 flying, 1 on the road. */ ground: number; throttle: number; rain: number; snow: number; /** 0..1, knocked down by bumps, mends itself */ hull: number; station: string;
+  /** What the city is saying, and what E would do here. */ word: { from: string; text: string } | null; offer: string;
 }
 const AMBER = '#ff9a45', CYAN = '#4fd0e0', RED = '#ff4a35';
 const DISPLAY = '"League Gothic", "Arial Narrow", sans-serif', MONO = '"B612 Mono", monospace';
@@ -54,12 +55,23 @@ export function drawSignal(c: HTMLCanvasElement, s: NavState) {
   const x = c.getContext('2d')!, W = c.width, H = c.height, mid = 160, k = s.signal, t = s.time;
   x.fillStyle = '#02070a'; x.fillRect(0, 0, W, H); x.lineJoin = 'round';
   x.strokeStyle = '#0b2a33'; x.lineWidth = 1; for (let i = 1; i < 12; i++) { x.beginPath(); x.moveTo(i * 44, 58); x.lineTo(i * 44, 250); x.stroke(); }
-  for (let n = 4; n >= 0; n--) {
+  if (s.word) { // The city speaks: its words take the place of the wave
+    const { from, text } = s.word, end = s.offer ? H - 52 : H - 6; let px = 36, step = 0, rows: string[] = []; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+    do { // as large as fits above the offer
+      px -= 2; step = px * 1.26; rows = []; x.font = `400 ${px}px ${MONO}`; let row = '';
+      for (const w of text.split(' ')) { const next = row ? `${row} ${w}` : w; if (x.measureText(next).width > W - 28 && row) { rows.push(row); row = w; } else row = next; } rows.push(row);
+    } while (px > 18 && 62 + step * (rows.length - 0.28) + px * 0.25 > end);
+    x.fillStyle = '#02070a'; x.fillRect(0, 50, W, H - 50); x.fillStyle = '#ffe2c0'; rows.forEach((r, i) => x.fillText(r, 14, 62 + step * (i + 0.72)));
+    x.fillStyle = AMBER; x.font = `400 38px ${DISPLAY}`; x.fillText((from || s.district).toUpperCase(), 14, 42, W - 110);
+  } else for (let n = 4; n >= 0; n--) {
     x.globalAlpha = n ? 0.28 - n * 0.05 : 1; x.strokeStyle = k > 0.55 ? AMBER : CYAN; x.lineWidth = n ? 2 : 3.5; x.beginPath();
     for (let i = 0; i <= 132; i++) { const u = i / 132, q = t - n * 0.09, env = Math.sin(u * Math.PI) ** 2, y = Math.sin(u * 21 + q * 3) * 5 + (Math.sin(u * 47 - q * 7) * 0.6 + Math.sin(u * 83 + q * 11) * 0.4) * k * 84; if (i) x.lineTo(u * W, mid + y * env); else x.moveTo(0, mid); } x.stroke();
   }
-  x.globalAlpha = 1; x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = CYAN; x.font = `400 38px ${DISPLAY}`; x.fillText(s.district.toUpperCase(), 14, 42);
+  x.globalAlpha = 1; x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = CYAN; x.font = `400 38px ${DISPLAY}`; if (!s.word) x.fillText(s.district.toUpperCase(), 14, 42);
   x.textAlign = 'right'; x.font = `400 22px ${MONO}`; x.fillText(`${s.found}/${s.total}`, W - 14, 38);
   x.textAlign = 'left'; x.fillStyle = k > 0.55 || s.goal ? AMBER : '#5fb3c0';
-  x.fillText(s.goal ? `To ${s.goal.name}` : k > 0.8 ? 'It is right here.' : k > 0.55 ? 'Something is close.' : k > 0.2 ? 'Do you hear that?' : 'Listening.', 14, H - 14);
+  if (s.offer) { // A key that breathes, and what it does
+    x.fillStyle = '#02070a'; x.fillRect(0, H - 48, W, 48); x.globalAlpha = 0.72 + 0.28 * Math.sin(t * 3); x.fillStyle = AMBER; x.fillRect(12, H - 44, 38, 36); x.globalAlpha = 1; x.textAlign = 'center'; x.fillStyle = '#120703'; x.font = `400 28px ${MONO}`; x.fillText('E', 31, H - 16);
+    x.textAlign = 'left'; x.fillStyle = AMBER; x.font = `400 26px ${MONO}`; x.fillText(s.offer, 62, H - 17, W - 74);
+  } else if (!s.word) x.fillText(s.goal ? `To ${s.goal.name}` : k > 0.8 ? 'It is right here.' : k > 0.55 ? 'Something is close.' : k > 0.2 ? 'Do you hear that?' : 'Listening.', 14, H - 14);
 }
